@@ -4,13 +4,15 @@ import DuckEvidence
 
 /// Name what you just drove, or throw it away.
 ///
-/// THE TWO CLOCKS COME FIRST, ABOVE EVERYTHING ELSE. A person who spent
-/// nineteen seconds recording three seconds of duck will otherwise conclude the
-/// app dropped most of it. It did not: the bench only advances physics while it
-/// is answering a request, so a take made over a slow link holds fewer seconds
-/// of duck than seconds of you, and playing it back sends the same commands at
-/// the same SIM times and will take whatever the link takes. That is
-/// `DuckSequence.bothClocks`, and it is the first thing on the sheet.
+/// THE NAME COMES FIRST (build 104). The sheet used to open on a paragraph
+/// about bench timing, with a default name that was a policy's file name; a
+/// tester read the `.onnx` and took the take for a network. Now: the name, then
+/// what to do with it, and everything an engineer wants under Details.
+///
+/// THE TWO CLOCKS STILL LEAD WHEN THEY DISAGREE. A person who spent nineteen
+/// seconds recording three seconds of duck will otherwise conclude the app
+/// dropped most of it; `DuckSequence.clocksWorthSaying` decides when that is
+/// the case, and a dropped step always says so up top.
 ///
 /// `.medium` DETENT, DUCK BEHIND IT. You are not driving while you are typing;
 /// the picture stays visible so the thing you just recorded is still on screen
@@ -43,6 +45,7 @@ struct SequenceKeepSheet: View {
     @State private var failure: String?
     @State private var filed: String?
     @State private var busy = false
+    @State private var showDetails = false
 
     private var take: DuckSequenceRecording? { desk.pilot.pending }
 
@@ -50,10 +53,12 @@ struct SequenceKeepSheet: View {
         NavigationStack {
             List {
                 if let take {
-                    twoClocks(take)
+                    if DuckSequence.clocksWorthSaying(simSeconds: take.simSeconds,
+                                                      wallSeconds: wallSeconds(take))
+                        || take.skipped > 0 {
+                        twoClocks(take)
+                    }
                     nameField
-                    provenance
-                    steps(take)
                 }
                 // THE ACTIONS OUTLIVE THE TAKE. A successful Keep clears the
                 // pending take, and the bind menu and "Keep on the bench as a
@@ -88,6 +93,30 @@ struct SequenceKeepSheet: View {
                     } header: {
                         SectionHeading(text: "Kept on the bench")
                     }
+                }
+                // EVERYTHING AN ENGINEER WANTS, ONE TAP AWAY AND NOT IN THE WAY.
+                Section {
+                    Button {
+                        showDetails.toggle()
+                    } label: {
+                        Label(KeepWords.details,
+                              systemImage: showDetails ? "chevron.down" : "chevron.right")
+                            .frame(minHeight: DesignMetric.minimumTarget)
+                    }
+                    .foregroundStyle(Theme.actionInk)
+                }
+                if showDetails {
+                    if let take {
+                        twoClocks(take)
+                        provenance
+                        steps(take)
+                    }
+                    Section {
+                        Text(DuckSequence.replayIsARerun)
+                        Text(DuckSequence.sharingIsNotYet)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
                 }
             }
             .navigationTitle(PadPilot.nameItChip)
@@ -173,11 +202,10 @@ struct SequenceKeepSheet: View {
 
     private var actions: some View {
         Section {
-            // `replayIsARerun` SITS ABOVE THE TWO RUN BUTTONS, not after them:
-            // a caveat under a button is a caveat read after the press.
-            Text(DuckSequence.replayIsARerun)
-                .font(.caption)
-                .foregroundStyle(Theme.textSecondary)
+            // THE CAVEATS MOVED UNDER DETAILS (build 104). `replayIsARerun` is
+            // about wall-clock pacing of a re-run, which a person playing their
+            // own take sees for themselves; it is one tap away, not in front of
+            // the button.
             Button("Play it") {
                 keepThen {
                     desk.pilot.play($0, thenLoading: nil)
@@ -206,9 +234,6 @@ struct SequenceKeepSheet: View {
                 desk.pilot.discardPending()
                 dismiss()
             }
-            Text(DuckSequence.sharingIsNotYet)
-                .font(.caption)
-                .foregroundStyle(Theme.textSecondary)
         } header: {
             SectionHeading(text: "What to do with it")
         }

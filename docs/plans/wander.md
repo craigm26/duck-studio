@@ -16,6 +16,35 @@ It ships only by the brains layer's rules (`brains-layer.md`): through `DuckEnve
 StopPath, cancelled by any thumb, never re-arming itself, and offered only with a measured
 `EvidenceRow`.
 
+## One skill, two pairs of eyes (merged 2026-11-28)
+
+Build 99 added a second plan for the same skill: the monocular ground-mapping skill
+(`docs/MONOCULAR_MAPPING_SKILL.md`, `MonocularGroundMapper.swift`, `AutonomousMappingSkillView`).
+Both walk with no model and no key, keep clear, and must stop at edges. They are merged here into
+one Auto skill, **Wander**, and the mapping doc now points at this one.
+
+| Layer | From Wander (Python reference) | From the ground mapper (StudioKit, build 99) | Merged |
+|---|---|---|---|
+| Eyes | 8x8 ToF depth, `tof.stream` | head camera, floor mask projected to `z = 0` | one `WanderSenses` interface, either source or both; either one seeing an edge stops the duck |
+| Memory | obstacle points kept 8 s in odometry | occupancy grid: unknown, free, obstacle, keep-out, frontier | the grid, with Wander's forgetting rule (points the sensor no longer confirms fade) |
+| Behaviour | Chill, LookAround, Wander, TurnInPlace, Greet, Dance | frontier search, room segmentation | Wander's states; frontier search is the Explore preset (W3) |
+| Edges | open (W0 item 1) | keep-out swept-path check (stairwell, drop-off) | the swept-path check, fed by both senses |
+| Safety | `DuckEnvelopeGate`, StopPath, any thumb cancels | tilt, battery, stale camera, person too close, servo temperature, e-stop | all of it; the mapper's interlocks become gate inputs, not a second gate |
+| Trust | offered only with a measured `EvidenceRow` | Trust Ladder L0 observe, L1 one approved step, L2 supervised | both: L0 is how a tester first runs it on a real duck |
+
+**Why the camera matters.** The camera is on every duck. The 8x8 ToF is on Pollen's beta board
+but was untested on hardware as of about 10-06, and its status is unconfirmed. A skill that
+needs ToF may not run on a retail duck at all.
+
+**What neither half has: a real segmenter.** The mapper's masks come from
+`syntheticMaskSamples()`; the "Onboard Camera" panel shows no frames. Turning a camera frame
+(mediad `/frame`, about 4 fps, as `DuckCameraView` polls it) into floor / obstacle / edge is the
+open work for the camera path, and it is unmeasured.
+
+**What stays separate.** The mapper's SHA-256 receipt chain and `robot-gate` bridge belong to the
+Graft Robotics record, not to the Auto card. Wander keeps the session log (W0 item 3); a receipt
+can be computed from it, but the card never depends on it.
+
 ## What exists
 
 | Piece | Where | State |
@@ -47,6 +76,15 @@ StopPath, cancelled by any thumb, never re-arming itself, and offered only with 
 
 ### W0: no duck needed (kit work, Linux-tested)
 
+0. **Merge the kits.** `WanderSenses` takes ToF rows, a ground mask, or both, and writes into the
+   mapper's occupancy grid. The mapper's interlocks feed `DuckEnvelopeGate`. One Swift skill, one
+   set of tests; the mapping view becomes Wander's "what it sees" panel.
+0b. **A camera segmenter, measured in sim first.** Floor / obstacle / edge from a head-camera
+   frame. Candidates, cheapest first: floor colour and texture seeded from the bottom rows (the
+   duck starts on floor); a small on-device segmentation model; a hosted vision model only behind
+   the hosted-providers switch (off by default). Measured on the practice duck's head camera
+   (`SimHeadCamera`) against the sim's true floor, per room, before any real frame. Gate: it finds
+   every table edge in the W1 rooms, with the false-edge rate written down.
 1. **Edge stop.** The bottom rows' floor return jumping far or vanishing means an edge ahead: stop,
    back off, turn away. A table and a stair in the practice room; a test per case. Gate: no
    practice session or BrainBench run ever crosses an edge.

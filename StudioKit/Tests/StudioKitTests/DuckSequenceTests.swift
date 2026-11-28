@@ -308,14 +308,22 @@ final class DuckSequenceTests: XCTestCase {
         XCTAssertTrue(DuckSequence.replayIsARerun.contains("simulated time"))
     }
 
-    func testTheSuggestedNameCarriesTheNetworkAndTheLength() {
+    func testTheSuggestedNameIsPlainAndNeverNamesANetwork() {
         let first = DuckSequence.suggestedName(policy: walking, simSeconds: 3.4, steps: 9,
                                                at: Date(timeIntervalSince1970: 1000))
         let second = DuckSequence.suggestedName(policy: walking, simSeconds: 3.4, steps: 9,
                                                 at: Date(timeIntervalSince1970: 1001))
-        XCTAssertTrue(first.contains(walking))
-        XCTAssertTrue(first.contains("9 steps"))
+        XCTAssertTrue(first.hasPrefix("Drive at "), first)
+        XCTAssertTrue(first.hasSuffix(", 3.4 s"), first)
+        XCTAssertFalse(first.contains(".onnx"), "a recording of sticks never wears a network's name")
         XCTAssertNotEqual(first, second, "two takes a second apart mint two names")
+    }
+
+    func testTheClocksAreSaidOnlyWhenTheyDisagree() {
+        XCTAssertFalse(DuckSequence.clocksWorthSaying(simSeconds: 14.8, wallSeconds: 16.2))
+        XCTAssertTrue(DuckSequence.clocksWorthSaying(simSeconds: 3.4, wallSeconds: 19.2))
+        XCTAssertFalse(DuckSequence.clocksWorthSaying(simSeconds: 0.5, wallSeconds: 1.4),
+                       "a second of slack on a short take")
     }
 
     // MARK: - the file

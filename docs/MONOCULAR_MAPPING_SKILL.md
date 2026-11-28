@@ -1,5 +1,10 @@
 # Monocular Ground-Segmentation Autonomous Mapping & Conversational Exploration Skill
 
+> **Merged into Wander, 2026-11-28.** This skill and the Wander plan are one Auto skill now; the
+> plan of record is `docs/plans/wander.md` ("One skill, two pairs of eyes"). Read this file as a
+> description of the build 99 code. Two facts it does not state: the ground masks are simulated
+> (`syntheticMaskSamples()`), and nothing here has run on a physical duck.
+
 This document describes the cross-developed **Monocular Ground-Segmentation Autonomous Building Mapping, Segmented Frontier Search & Conversational Exploration Skill** in **Microduck Studio** (`StudioKit` + `DuckStudio` iOS/macOS SwiftUI app + `bridge/`), aligned 1:1 with `robot-gate`'s `microduck_mapper.py` on the MicroDuck Raspberry Pi companion.
 
 ## Architecture & Privacy Contract

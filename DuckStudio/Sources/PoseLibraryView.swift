@@ -137,6 +137,9 @@ struct PoseMotionComposer: View {
     @State private var hold = 0.0
     @State private var name = ""
     @State private var refusal: String?
+    /// The motion just kept, for the share step.
+    @State private var kept: IntentDraft?
+    @State private var publishing = false
 
     var body: some View {
         Form {
@@ -182,6 +185,20 @@ struct PoseMotionComposer: View {
                     Text(refusal).font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
             }
+            // KEEP, THEN SHARE: the next step appears where the last one ended.
+            if kept != nil {
+                Section {
+                    Button(KeepWords.shareMotion) { publishing = true }
+                } footer: {
+                    Text(KeepWords.shareMotionSaid)
+                }
+            }
+        }
+        .sheet(isPresented: $publishing) {
+            Group {
+                if let kept { PublishMotionView(draft: kept) }
+            }
+            .stopPill()
         }
         .navigationTitle(PoseLibrary.Words.makeMotion)
         .toolbar {
@@ -201,6 +218,7 @@ struct PoseMotionComposer: View {
             }
             drafts.save(draft)
             refusal = PoseLibrary.Words.keptMotion(draft.name)
+            kept = draft
             picked = []
         } catch let error as PoseLibrary.Refusal {
             refusal = error.message
