@@ -222,13 +222,30 @@ public struct DuckSequence: Equatable, Sendable, Identifiable {
     /// `LibraryModel.acceptIntent` writes `intents/<name>.duckintent` with no
     /// existence check — so the second take silently destroyed the first. The
     /// clock reading is what makes two takes two names.
+    ///
+    /// THE NETWORK IS NO LONGER IN THE NAME (build 104). "alpha_walking.onnx —
+    /// bench 12:24:00, …" put a policy's file name on a recording of stick
+    /// commands, which is the one confusion `whatThisIs` exists to prevent:
+    /// people read the `.onnx` and took the take for one. Which network drove
+    /// is still recorded, step by step, in `policySaid`, and shown under Details.
+    /// `policy` and `steps` stay in the signature so callers do not change.
     public static func suggestedName(policy: String?, simSeconds: Double,
                                      steps: Int, at when: Date) -> String {
         let clock = DateFormatter()
         clock.dateFormat = "HH:mm:ss"
-        return String(format: "%@ — bench %@, %.1f s, %d steps",
-                      policy ?? "unknown network", clock.string(from: when),
-                      simSeconds, steps)
+        return String(format: "Drive at %@, %.1f s", clock.string(from: when), simSeconds)
+    }
+
+    /// Whether the two-clocks sentence earns a place above the name field.
+    ///
+    /// IT USED TO LEAD THE SHEET EVERY TIME. It exists for one case: somebody
+    /// who drove for nineteen seconds sees three seconds of duck and concludes
+    /// the app lost most of it. When the two clocks roughly agree there is
+    /// nothing to explain, and a paragraph about bench timing above the name
+    /// field is the first thing a person reads for no reason. A quarter more
+    /// time plus a second of slack counts as "roughly".
+    public static func clocksWorthSaying(simSeconds s: Double, wallSeconds w: Double) -> Bool {
+        w > s * 1.25 + 1
     }
 
     public enum Refusal: Error, Equatable {

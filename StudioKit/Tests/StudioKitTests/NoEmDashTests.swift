@@ -61,7 +61,7 @@ final class NoEmDashTests: XCTestCase {
         "DuckPlanFile.swift": 1,
         "DuckPolicyInstall.swift": 1,
         "DuckQuickActions.swift": 5,
-        "DuckSequence.swift": 8,
+        "DuckSequence.swift": 7,
         "DuckSubscription.swift": 4,
         "DuckTuner.swift": 28,
         "DuckWebRTC.swift": 3,

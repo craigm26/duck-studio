@@ -233,6 +233,8 @@ struct DriveView: View {
     @State private var poseNote: String?
     /// The saved poses, for "Keep it as a pose". Injected at the app's root.
     @EnvironmentObject private var poseLibrary: PoseStore
+    /// A pose was kept from this posing session: offer the way to it.
+    @State private var keptAPose = false
 
     /// THE PERSON IN FRONT OF THE CAMERA, AS A POSE. While `mimicking` the
     /// engine writes the duck's retargeted stance into `posed` on every
@@ -2065,6 +2067,7 @@ struct DriveView: View {
                 Spacer(minLength: 0)
                 Button(ControlShelf.doneposing) {
                     posed = nil; posedJoint = nil; poseNote = nil; poseRefusal = nil
+                    keptAPose = false
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.actionInk)
@@ -2093,20 +2096,31 @@ struct DriveView: View {
                 Button(ControlShelf.holdIt) { Task { await holdThePose() } }
                     .buttonStyle(.primaryAction)
                     .disabled(busy || bench == nil)
-                Button(ControlShelf.keepItAsAMotion) { keepThePose() }
-                    .buttonStyle(.plain)
+                // ONE KEEP, TWO KINDS (build 104). Two side-by-side keep
+                // buttons read as two different saves; a menu says it is one
+                // action with a choice. Type-erased: build 102's launch crash
+                // was this view's generic type growing too deep.
+                AnyView(
+                    Menu {
+                        Button(KeepWords.asAPose) { keepThePoseByName() }
+                        Button(KeepWords.asAMotion) { keepThePose() }
+                    } label: {
+                        Label(KeepWords.keepMenu, systemImage: "square.and.arrow.down")
+                            .frame(minHeight: DesignMetric.minimumTarget)
+                    }
                     .foregroundStyle(Theme.actionInk)
-                    .frame(minHeight: DesignMetric.minimumTarget)
-            }
-            // ITS OWN ROW, AND TYPE-ERASED. Three buttons do not fit one row on
-            // a small phone, and build 102's launch crash was this view's
-            // generic type growing too deep; AnyView keeps the addition flat.
-            AnyView(
-                Button(ControlShelf.keepItAsAPose) { keepThePoseByName() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Theme.actionInk)
-                    .frame(minHeight: DesignMetric.minimumTarget)
                     .disabled(posed == nil)
+                )
+            }
+            AnyView(
+                Group {
+                    if keptAPose {
+                        Button(KeepWords.openMyPoses) { router.go(to: AppTab.moves) }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Theme.actionInk)
+                            .frame(minHeight: DesignMetric.minimumTarget)
+                    }
+                }
             )
         }
         .padding(Theme.spacing(.snug))
@@ -2260,6 +2274,7 @@ struct DriveView: View {
         if let kept = poseLibrary.keep(named: "\(ControlShelf.poseChip) \(poseLibrary.poses.count + 1)",
                                        angles: posed) {
             poseNote = ControlShelf.keptAsAPose(kept.name)
+            keptAPose = true
             Haptic.behaviourStarted()
         }
     }
