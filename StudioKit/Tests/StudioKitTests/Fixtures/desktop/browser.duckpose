@@ -1,0 +1,28 @@
+{
+ "format": "duck-pose/1",
+ "id": "8A51435C-FCDE-46D4-BE95-90A1AA180E14",
+ "name": "Wing up",
+ "about": "for greetings",
+ "units": "radians",
+ "angles": {
+  "left_hip_yaw": 0,
+  "left_hip_roll": -0.0873,
+  "left_hip_pitch": -0.4579,
+  "left_knee": 0.3441658503988659,
+  "left_ankle": 0.453,
+  "neck_pitch": 0.6981658503988659,
+  "head_pitch": 0.3491,
+  "head_yaw": 0,
+  "head_roll": 0,
+  "mouth": 0,
+  "right_hip_yaw": 0,
+  "right_hip_roll": 0.0873,
+  "right_hip_pitch": 0.4579,
+  "right_knee": 0.0049,
+  "right_ankle": -0.453
+ },
+ "madeAt": 1795903017.848,
+ "source": {
+  "kind": "posed"
+ }
+}
