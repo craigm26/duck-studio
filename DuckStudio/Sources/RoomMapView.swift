@@ -2,15 +2,141 @@ import SwiftUI
 import AuthenticationServices
 import StudioKit
 
-/// Explore my room: the duck walks about on its own and draws a map, and a
-/// child puts stickers on it.
+/// Explore my room: the duck walks about on its own and learns the room.
 ///
-/// THE DUCK DOES THE MAPPING. Pollen's `autod` walks and stops to look, and
-/// `mapd` builds and keeps the map on the robot. This screen switches the duck
-/// on its own on and off, reads the map through Pollen's rendezvous, and draws
-/// it (`RoomMap`, `RendezvousLane`). One big button for a child; the numbers
-/// and the export sit under "For grown-ups".
+/// NEARBY FIRST. The default connection is Bluetooth in the room: no account,
+/// no internet, nothing leaves the house (`NearbyDuckLink`). Pollen's Bluetooth
+/// service switches exploring on and off but does not hand out the map yet, so
+/// nearby the duck keeps its map to itself and the screen says what it is
+/// doing. Seeing the map from anywhere goes through Pollen's rendezvous on
+/// Hugging Face, is behind a grown-ups switch, and says so in one plain
+/// sentence before anyone turns it on (`RoomMap.Route.dataLine`).
 struct RoomMapView: View {
+    @AppStorage("roommap.route") private var routeRaw = RoomMap.Route.nearby.rawValue
+    @State private var confirmAnywhere = false
+
+    private var route: RoomMap.Route { RoomMap.Route(rawValue: routeRaw) ?? .nearby }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                switch route {
+                case .nearby: NearbyRoomView()
+                case .anywhere: AnywhereRoomView()
+                }
+                routeCard
+                Text(RoomMap.notOfficial).font(.caption2).foregroundStyle(Theme.textTertiary)
+            }
+            .padding(16)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.backgroundPrimary)
+        .navigationTitle(RoomMap.title)
+        .confirmationDialog(RoomMap.Route.anywhere.title, isPresented: $confirmAnywhere, titleVisibility: .visible) {
+            Button("Turn on") { routeRaw = RoomMap.Route.anywhere.rawValue }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(RoomMap.Route.anywhere.dataLine)
+        }
+    }
+
+    /// Where the data goes, always on screen, and the grown-ups switch.
+    private var routeCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(route.title, systemImage: route == .nearby ? "house" : "globe")
+                .font(.footnote.bold()).foregroundStyle(Theme.textPrimary)
+            Text(route.dataLine).font(.footnote).foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if route == .nearby {
+                Button(RoomMap.grownUpsAnywhere) { confirmAnywhere = true }
+                    .font(.footnote).buttonStyle(.borderless)
+            } else {
+                Button("Back to nearby only") { routeRaw = RoomMap.Route.nearby.rawValue }
+                    .font(.footnote).buttonStyle(.borderless)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Theme.surfacePrimary, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+// MARK: - nearby, over Bluetooth
+
+private struct NearbyRoomView: View {
+    @StateObject private var radio = NearbyDuckLink()
+    @StateObject private var holder = StoreHolder()
+    @State private var code = ""
+
+    var body: some View {
+        Group {
+            if radio.stage == .connected, let store = holder.store {
+                RoomMapPanel(store: store)
+            } else {
+                stageCard
+            }
+        }
+        .onAppear { radio.start() }
+        .onDisappear { Task { await holder.store?.disconnect(); await radio.stop() } }
+        .onChange(of: radio.stage) { _, stage in
+            guard stage == .connected else { return }
+            let store = RoomMapStore(name: radio.duckName)
+            holder.store = store
+            Task { await store.attach(radio) }
+        }
+    }
+
+    private var stageCard: some View {
+        let words = NearbyDuck.words(radio.stage)
+        return VStack(spacing: 16) {
+            Image(systemName: words.symbol).font(.system(size: 52, weight: .bold))
+                .foregroundStyle(Theme.brandPrimary)
+                .symbolEffect(.pulse, isActive: radio.stage == .looking || radio.stage == .connecting)
+            Text(words.big).font(.title2.bold()).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.center)
+            Text(words.small).font(.callout).foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            switch radio.stage {
+            case .choose:
+                ForEach(radio.found) { duck in
+                    Button { radio.connect(duck) } label: {
+                        Label(duck.name, systemImage: "bird").font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 52)
+                    }
+                    .buttonStyle(.primaryAction)
+                }
+            case .needCode:
+                SecureField(NearbyDuck.codeField, text: $code)
+                    .textContentType(.oneTimeCode)
+                    #if os(iOS)
+                    .keyboardType(.numberPad)
+                    #endif
+                    .font(.title2.monospacedDigit())
+                    .multilineTextAlignment(.center)
+                    .padding(12)
+                    .background(Theme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12))
+                Button(NearbyDuck.codeButton) { radio.use(code: code); code = "" }
+                    .buttonStyle(.primaryAction)
+                    .disabled(!NearbyDuck.isCode(code))
+            case .notFound, .failed, .bluetoothOff:
+                Button(NearbyDuck.tryAgain) { radio.start() }.buttonStyle(.primaryAction)
+            default:
+                EmptyView()
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(Theme.surfacePrimary, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+/// Keeps one store alive across view updates without making it before it is needed.
+@MainActor
+private final class StoreHolder: ObservableObject {
+    @Published var store: RoomMapStore?
+}
+
+// MARK: - from anywhere, through Pollen's rendezvous
+
+private struct AnywhereRoomView: View {
     @EnvironmentObject private var remote: RemoteReachStore
     @Environment(\.webAuthenticationSession) private var webAuthentication
     @State private var chosen: String?
@@ -18,108 +144,110 @@ struct RoomMapView: View {
     var body: some View {
         Group {
             if !remote.signedIn {
-                signInFirst
-            } else if remote.ducks.isEmpty {
-                VStack(spacing: 16) {
-                    Image(systemName: "bird").font(.system(size: 56)).foregroundStyle(Theme.textSecondary)
-                    Text(RoomMap.needDuck).font(.title3.bold()).foregroundStyle(Theme.textPrimary)
-                    Button("Look again") { Task { await remote.list() } }
+                VStack(spacing: 14) {
+                    Image(systemName: "globe").font(.system(size: 48)).foregroundStyle(Theme.brandPrimary)
+                    Text(RoomMap.needSignIn).font(.callout).foregroundStyle(Theme.textPrimary)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    Button(RemoteReach.signIn) { Task { await remote.signIn(with: webAuthentication) } }
                         .buttonStyle(.primaryAction)
+                        .disabled(remote.busy)
+                    if let line = remote.line {
+                        Text(line).font(.caption).foregroundStyle(Theme.warning).multilineTextAlignment(.center)
+                    }
                 }
-                .padding()
+                .padding(20)
+            } else if remote.ducks.isEmpty {
+                VStack(spacing: 14) {
+                    Text(RoomMap.needDuck).font(.title3.bold()).foregroundStyle(Theme.textPrimary)
+                    Button("Look again") { Task { await remote.list() } }.buttonStyle(.primaryAction)
+                }
+                .padding(20)
             } else if let duck = remote.ducks.first(where: { $0.peerID == chosen }) ?? remote.ducks.first {
-                RoomMapDuckView(duck: duck, others: remote.ducks, chosen: $chosen)
-                    .id(duck.peerID)
+                VStack(spacing: 18) {
+                    if remote.ducks.count > 1 {
+                        Picker("Duck", selection: Binding(get: { chosen ?? duck.peerID }, set: { chosen = $0 })) {
+                            ForEach(remote.ducks, id: \.peerID) { Text($0.name).tag($0.peerID) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    AnywhereDuckView(duck: duck).id(duck.peerID)
+                }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.backgroundPrimary)
-        .navigationTitle(RoomMap.title)
         .task { if remote.signedIn && remote.ducks.isEmpty { await remote.list() } }
-    }
-
-    private var signInFirst: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "map").font(.system(size: 56)).foregroundStyle(Theme.brandPrimary)
-            Text(RoomMap.needSignIn).font(.body).foregroundStyle(Theme.textPrimary)
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Button(RemoteReach.signIn) { Task { await remote.signIn(with: webAuthentication) } }
-                .buttonStyle(.primaryAction)
-                .disabled(remote.busy)
-            if let line = remote.line {
-                Text(line).font(.caption).foregroundStyle(Theme.warning).multilineTextAlignment(.center)
-            }
-        }
-        .padding(24)
     }
 }
 
-/// One duck's map. Its own view so its store lives exactly as long as the duck is chosen.
-private struct RoomMapDuckView: View {
+private struct AnywhereDuckView: View {
     @EnvironmentObject private var remote: RemoteReachStore
     @StateObject private var store: RoomMapStore
-    let others: [RemoteReach.Duck]
-    @Binding var chosen: String?
+    let duck: RemoteReach.Duck
+
+    init(duck: RemoteReach.Duck) {
+        self.duck = duck
+        _store = StateObject(wrappedValue: RoomMapStore(name: duck.name))
+    }
+
+    var body: some View {
+        RoomMapPanel(store: store)
+            .task { await connect() }
+            .onDisappear { Task { await store.disconnect() } }
+    }
+
+    private func connect() async {
+        if let token = remote.session?.accessToken { await store.connectAnywhere(token: token, peerID: duck.peerID) }
+    }
+}
+
+// MARK: - the panel, for either connection
+
+private struct RoomMapPanel: View {
+    @ObservedObject var store: RoomMapStore
     @State private var holding: RoomMap.Sticker.Kind?
     @State private var showLab = false
     @State private var exported: URL?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(duck: RemoteReach.Duck, others: [RemoteReach.Duck], chosen: Binding<String?>) {
-        _store = StateObject(wrappedValue: RoomMapStore(duck: duck))
-        self.others = others
-        _chosen = chosen
-    }
-
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                if others.count > 1 { duckPicker }
-                switch store.link {
-                case .idle, .connecting:
-                    ProgressView("Calling \(store.duck.name)…").padding(.vertical, 40)
-                case .failed(let why):
-                    failed(why)
-                case .open:
-                    statusCard
+        VStack(spacing: 18) {
+            switch store.link {
+            case .idle, .connecting:
+                ProgressView("Calling \(store.name)…").padding(.vertical, 40)
+            case .failed(let why):
+                VStack(spacing: 14) {
+                    Image(systemName: "exclamationmark.triangle").font(.system(size: 44)).foregroundStyle(Theme.warning)
+                    Text(why).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 24)
+            case .open:
+                statusCard
+                if store.mapHidden {
+                    mapOnDuckCard
+                } else {
                     mapCard
                     stickerTray
-                    goButton
-                    if let problem = store.problem {
-                        Text(problem).font(.footnote).foregroundStyle(Theme.warning)
-                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    }
-                    startOver
-                    grownUps
                 }
-                Text(RoomMap.notOfficial).font(.caption2).foregroundStyle(Theme.textTertiary)
+                goButton
+                if let problem = store.problem {
+                    Text(problem).font(.footnote).foregroundStyle(Theme.warning)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+                if !store.mapHidden { startOver }
+                grownUps
             }
-            .padding(16)
         }
-        .task {
-            if let token = remote.session?.accessToken { await store.connect(token: token) }
-        }
-        .onDisappear { Task { await store.disconnect() } }
     }
 
-    private var duckPicker: some View {
-        Picker("Duck", selection: Binding(get: { chosen ?? store.duck.peerID }, set: { chosen = $0 })) {
-            ForEach(others, id: \.peerID) { Text($0.name).tag($0.peerID) }
+    private var mapOnDuckCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "brain.head.profile").font(.system(size: 44)).foregroundStyle(Theme.actionTeal)
+            Text(RoomMap.mapOnDuck).font(.callout).foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
-        .pickerStyle(.segmented)
-    }
-
-    private func failed(_ why: String) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: "wifi.exclamationmark").font(.system(size: 48)).foregroundStyle(Theme.warning)
-            Text(why).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Try again") {
-                Task { if let token = remote.session?.accessToken { await store.connect(token: token) } }
-            }
-            .buttonStyle(.primaryAction)
-        }
-        .padding(.vertical, 24)
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(Theme.surfaceElevated, in: RoundedRectangle(cornerRadius: 20))
     }
 
     // MARK: - for a child

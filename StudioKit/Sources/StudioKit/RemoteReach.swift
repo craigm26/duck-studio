@@ -215,7 +215,9 @@ public enum RemoteReach {
     public static let explain =
         "Signing in lists the Microducks your Hugging Face account owns, through Pollen's "
       + "rendezvous, even when they are not on your network. It asks Hugging Face who you are and "
-      + "nothing else, and it is separate from any token you use to publish."
+      + "nothing else, and it is separate from any token you use to publish. If you then use "
+      + "Explore my room from anywhere, the map of your room passes through Pollen Robotics' "
+      + "server on Hugging Face. Nearby, over Bluetooth, needs no sign-in at all."
     public static let noDucks =
         "No Microduck on this account yet. A duck appears here once it has signed in with "
       + "`account login` on the robot."

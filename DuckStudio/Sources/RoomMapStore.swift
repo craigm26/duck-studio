@@ -41,8 +41,9 @@ struct URLSessionRendezvous: RendezvousHTTP {
     }
 }
 
-/// One duck's map, through the control lane: connect, poll, explore, stick,
-/// export. The kit decides every word and every number; this holds the session.
+/// One duck's map, over whichever connection reaches it: Bluetooth in the
+/// room (the default) or Pollen's rendezvous from anywhere. Connect, poll,
+/// explore, stick, export. The kit decides every word and every number.
 @MainActor
 final class RoomMapStore: ObservableObject {
 
@@ -51,7 +52,8 @@ final class RoomMapStore: ObservableObject {
         case failed(String)
     }
 
-    let duck: RemoteReach.Duck
+    /// The duck's name, which also keys its stickers.
+    let name: String
     @Published private(set) var link: Link = .idle
     @Published private(set) var status: RoomMap.Status?
     @Published private(set) var grid: RoomMap.Grid?
@@ -61,8 +63,11 @@ final class RoomMapStore: ObservableObject {
     @Published private(set) var laneLog: [String] = []
     @Published private(set) var stickers: [RoomMap.Sticker] = []
     @Published var problem: String?
+    /// True when this connection cannot read the map (Bluetooth today): the
+    /// screen then says what the duck is doing and leaves the map on the duck.
+    @Published private(set) var mapHidden = false
 
-    private var session: RendezvousSession?
+    private var session: DuckCaller?
     private var poller: Task<Void, Never>?
     private var samples: [RoomMap.Sample] = []
     private var lastStatusData: Data?
@@ -73,42 +78,57 @@ final class RoomMapStore: ObservableObject {
     private static let build =
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
 
-    init(duck: RemoteReach.Duck) {
-        self.duck = duck
-        if let raw = UserDefaults.standard.data(forKey: RoomMap.stickerKey(duck: duck.name)),
+    init(name: String) {
+        self.name = name
+        if let raw = UserDefaults.standard.data(forKey: RoomMap.stickerKey(duck: name)),
            let saved = try? JSONDecoder().decode([RoomMap.Sticker].self, from: raw) {
             stickers = saved
         }
     }
 
     var phase: RoomMap.Phase? {
-        status.map { RoomMap.Phase.from(status: $0, exploring: exploring) }
+        if mapHidden { return RoomMap.phase(mapHidden: exploring) }
+        return status.map { RoomMap.Phase.from(status: $0, exploring: exploring) }
     }
 
     // MARK: - the session
 
-    func connect(token: String) async {
+    /// From anywhere: through Pollen's rendezvous, with the Hugging Face sign-in.
+    func connectAnywhere(token: String, peerID: String) async {
         guard link != .connecting, link != .open else { return }
         link = .connecting
         problem = nil
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 90
-        let fresh = RendezvousSession(token: token, peerID: duck.peerID, version: Self.version,
+        let fresh = RendezvousSession(token: token, peerID: peerID, version: Self.version,
                                       http: URLSessionRendezvous(session: URLSession(configuration: configuration)))
-        session = fresh
         do {
             try await fresh.start()
-            let mode = try RoomMap.decode(RoomMap.Mode.self, try await fresh.call(RoomMap.Method.mode))
+            await attach(fresh)
+        } catch {
+            link = .failed(Self.words(error))
+            await fresh.stop()
+        }
+        laneLog = await fresh.log
+    }
+
+    /// Any connection that is already open: reads the switch, tries the map once.
+    func attach(_ caller: DuckCaller) async {
+        session = caller
+        link = .connecting
+        do {
+            let mode = try RoomMap.decode(RoomMap.Mode.self,
+                                          try await caller.call(RoomMap.Method.mode, params: nil, timeout: nil))
             exploring = mode.autonomous
+            mapHidden = false
             link = .open
             await refresh(grid: true)
             startPolling()
         } catch {
             link = .failed(Self.words(error))
-            await fresh.stop()
             session = nil
         }
-        laneLog = await fresh.log
+        laneLog = await caller.log
     }
 
     func disconnect() async {
@@ -135,8 +155,17 @@ final class RoomMapStore: ObservableObject {
 
     private func refresh(grid wantGrid: Bool) async {
         guard let session else { return }
+        if mapHidden {
+            // Only the switch can be read; a tag may have changed it.
+            if let raw = try? await session.call(RoomMap.Method.mode, params: nil, timeout: nil),
+               let mode = try? RoomMap.decode(RoomMap.Mode.self, raw) {
+                exploring = mode.autonomous
+            }
+            laneLog = await session.log
+            return
+        }
         do {
-            let raw = try await session.call(RoomMap.Method.status)
+            let raw = try await session.call(RoomMap.Method.status, params: nil, timeout: nil)
             let fresh = try RoomMap.decode(RoomMap.Status.self, raw)
             let changes = RoomMap.events(from: status, to: fresh)
             if changes.contains("map erased") { clearStickers() }
@@ -145,19 +174,32 @@ final class RoomMapStore: ObservableObject {
             samples.append(RoomMap.Sample(at: Date(), status: fresh))
             status = fresh
             if wantGrid {
-                let rawGrid = try await session.call(RoomMap.Method.grid, params: RoomMap.gridParams())
+                let rawGrid = try await session.call(RoomMap.Method.grid, params: RoomMap.gridParams(), timeout: nil)
                 grid = try RoomMap.decode(RoomMap.Grid.self, rawGrid)
                 lastGridData = rawGrid
             }
         } catch RendezvousLane.LaneError.overBudget {
             // The kit's own brake: skip this poll, the next one goes.
-        } catch {
-            if !(await session.isOpen) {
-                link = .failed(Self.words(error))
+        } catch NearbyDuck.CallError.refused(let method, _, _) where method.hasPrefix("map.") {
+            // This connection does not carry the map. The duck keeps it.
+            mapHidden = true
+            events.append("map not readable on this connection; it stays on the duck")
+        } catch RendezvousLane.LaneError.callRefused(let method, _) where method.hasPrefix("map.") {
+            mapHidden = true
+            events.append("map not readable on this connection; it stays on the duck")
+        } catch NearbyDuck.CallError.lost {
+            link = .failed(NearbyDuck.CallError.lost.message)
+            poller?.cancel()
+        } catch let error as RendezvousLane.LaneError {
+            switch error {
+            case .ended, .peerGone, .signInAgain:
+                link = .failed(error.message)
                 poller?.cancel()
-            } else {
-                problem = Self.words(error)
+            default:
+                problem = error.message
             }
+        } catch {
+            problem = Self.words(error)
         }
         laneLog = await session.log
     }
@@ -169,7 +211,7 @@ final class RoomMapStore: ObservableObject {
         working = true
         defer { working = false }
         do {
-            let answer = try await session.call(RoomMap.Method.autonomous, params: RoomMap.autonomousParams(on: on))
+            let answer = try await session.call(RoomMap.Method.autonomous, params: RoomMap.autonomousParams(on: on), timeout: nil)
             if let intent = try? RoomMap.decode(RoomMap.Intent.self, answer), !intent.accepted {
                 problem = intent.reason ?? "Your duck said no."
                 return
@@ -188,7 +230,7 @@ final class RoomMapStore: ObservableObject {
         working = true
         defer { working = false }
         do {
-            _ = try await session.call(RoomMap.Method.wipe)
+            _ = try await session.call(RoomMap.Method.wipe, params: nil, timeout: nil)
             clearStickers()
             events.append("map erased from the app")
             await refresh(grid: true)
@@ -211,7 +253,7 @@ final class RoomMapStore: ObservableObject {
 
     private func saveStickers() {
         if let data = try? JSONEncoder().encode(stickers) {
-            UserDefaults.standard.set(data, forKey: RoomMap.stickerKey(duck: duck.name))
+            UserDefaults.standard.set(data, forKey: RoomMap.stickerKey(duck: name))
         }
     }
 
@@ -225,7 +267,7 @@ final class RoomMapStore: ObservableObject {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let files = RoomMap.exportFiles(lastStatus: lastStatusData, lastGrid: lastGridData, grid: grid,
                                         samples: samples, events: events + ["", "lane log:"] + laneLog,
-                                        duck: duck.name, appVersion: "\(Self.version) (\(Self.build))",
+                                        duck: name, appVersion: "\(Self.version) (\(Self.build))",
                                         at: Date())
         for (name, data) in files { try data.write(to: folder.appendingPathComponent(name)) }
         let zip = FileManager.default.temporaryDirectory.appendingPathComponent("microduck-map-\(stamp).zip")
@@ -241,6 +283,8 @@ final class RoomMapStore: ObservableObject {
     }
 
     private static func words(_ error: Error) -> String {
-        (error as? RendezvousLane.LaneError)?.message ?? error.localizedDescription
+        (error as? RendezvousLane.LaneError)?.message
+            ?? (error as? NearbyDuck.CallError)?.message
+            ?? error.localizedDescription
     }
 }

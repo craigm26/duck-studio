@@ -209,6 +209,10 @@ public enum RoomMap {
         case lost(String)
         /// The map cannot run at all, with the robot's reason (Lab view only).
         case cannotMap(String)
+        /// Over a connection that cannot read the map (Bluetooth today): what
+        /// the duck is doing, from `robot.mode`, with the map left on the duck.
+        case exploringMapOnDuck
+        case restingMapOnDuck
 
         public static func from(status: Status, exploring: Bool) -> Phase {
             if let why = status.unavailable { return .cannotMap(why) }
@@ -263,6 +267,14 @@ public enum RoomMap {
                 return Words(big: "Hmm, this looks different",
                              small: "I will look around to find where I am.", symbol: "questionmark.circle")
             }
+        case .exploringMapOnDuck:
+            return Words(big: "Exploring!",
+                         small: "Your duck is walking around and drawing a map in its head.",
+                         symbol: "figure.walk")
+        case .restingMapOnDuck:
+            return Words(big: "Ready to explore",
+                         small: "Press the big button and your duck walks around and learns your room.",
+                         symbol: "map")
         case .cannotMap:
             return Words(big: "My map cannot start",
                          small: "Ask a grown-up to open the Lab view and read why.",
