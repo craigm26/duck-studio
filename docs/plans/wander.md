@@ -18,8 +18,15 @@ StopPath, cancelled by any thumb, never re-arming itself, and offered only with 
 
 ## One skill, two pairs of eyes (merged 2026-11-28)
 
+> **2026-11-29: superseded for mapping.** Pollen ship the duck on its own (`autod`) and an onboard
+> map (`mapd`, `maploc`) in robot 0.23.x, built from the head ToF and the legs. Their design notes
+> that camera tracking loses its place on a bobbing biped. The build 99 camera mapper below was
+> removed from the app; Explore my room (`RoomMapView`) switches Pollen's autonomy on and reads
+> their map instead (`docs/REMOTE-REACH.md` step 2). The table is kept as history.
+
 Build 99 added a second plan for the same skill: the monocular ground-mapping skill
-(`docs/MONOCULAR_MAPPING_SKILL.md`, `MonocularGroundMapper.swift`, `AutonomousMappingSkillView`).
+(`docs/MONOCULAR_MAPPING_SKILL.md`, `MonocularGroundMapper.swift`, `AutonomousMappingSkillView`,
+all removed 2026-11-29).
 Both walk with no model and no key, keep clear, and must stop at edges. They are merged here into
 one Auto skill, **Wander**, and the mapping doc now points at this one.
 

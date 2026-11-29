@@ -224,7 +224,8 @@ public enum RemoteReach {
         let state = duck.busy ? "busy\(duck.activeApp.map { " with \($0)" } ?? "")" : "free"
         return "\(duck.name): reachable from anywhere · \(state)\(seen)"
     }
-    public static let controlWaits =
-        "Sending plans and walkers to a duck this way comes next, once Pollen has confirmed a "
-      + "third-party app is welcome on their rendezvous."
+    public static let controlNow =
+        "Explore my room reads your duck's map this way, through Pollen's control lane. Pollen "
+      + "said a third-party app is welcome on it as long as it stays reasonable; this one asks "
+      + "about 36 times a minute while the map is open, and not at all otherwise."
 }

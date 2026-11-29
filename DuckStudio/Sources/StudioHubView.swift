@@ -109,11 +109,9 @@ struct StudioHubView: View {
                     HubRow("Scenes", StudioHubWords.scenes, "square.3.layers.3d")
                 }
                 NavigationLink {
-                    place(.autonomousMapping)
+                    place(.roomMap)
                 } label: {
-                    HubRow(AutonomousMappingWords.studioRowTitle,
-                           AutonomousMappingWords.studioRowLine,
-                           AutonomousMappingWords.studioRowSymbol)
+                    HubRow(RoomMap.title, RoomMap.rowLine, "map")
                 }
                 NavigationLink {
                     DuckChessView(models: models)
@@ -319,8 +317,8 @@ struct StudioHubView: View {
                            models: models, benches: benches, detail: detail)
         case .learn:
             LearnView(detail: detail)
-        case .autonomousMapping:
-            AutonomousMappingSkillView()
+        case .roomMap:
+            RoomMapView()
         }
     }
 

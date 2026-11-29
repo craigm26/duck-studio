@@ -94,7 +94,18 @@ host, as they did for the router.
 
 1. **Sign in and list.** Verifiable end to end the day a duck has run `account login`: the app
    shows that duck. It doubles as the first proof the whole path is real.
-2. **Read-only control.** `robot.state` over the control lane, shown on My Microduck.
+2. **The control lane, and the duck's map.** **Built 2026-11-29.** `RendezvousLane` +
+   `RendezvousSession` (StudioKit) port Pollen's `spaces/policy-playground/web/src/rendezvous.ts`
+   at microduck 56424ef: stream first, wait for `welcome`, `setPeerStatus` as a `listener`,
+   `startSession` answered in the POST body, `rpc` in `peer` envelopes, CRLF-safe SSE framing,
+   400/401/429 in words, and a client-side budget of 300 calls a minute. Tested against a fake
+   rendezvous on Linux (`RendezvousLaneTests`). The first screen on it is **Explore my room**
+   (`RoomMap`, `RoomMapView`): `robot.autonomous` on and off, `map.status` every 2 s and `map.grid`
+   at 10 cm every 10 s (36 calls a minute), stickers in the map's metres, `map.wipe` behind a
+   two-second hold, and a Lab view that exports the raw answers, a PGM matching
+   `robotctl map show --pgm`, and a CSV timeline. **Why not WebRTC:** since robot 0.23.0 `mediad`
+   binds its signalling server to loopback until an authenticated local gateway exists, so a LAN
+   WebRTC client cannot reach a production duck. Not yet run against a real duck.
 3. **Run a plan remotely.** The plan editor's run path over `RendezvousPeer`, which is exactly the
    "rate of a behaviour" the lane is built for.
 4. **Install a walker remotely.** `policy.fetch` / `robot.setSkill`, with the robot's own refusals

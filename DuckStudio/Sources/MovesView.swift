@@ -136,11 +136,9 @@ struct MovesView: View {
                     .foregroundStyle(Theme.textPrimary)
                 }
                 NavigationLink {
-                    AutonomousMappingSkillView()
+                    RoomMapView()
                 } label: {
-                    HubRow(AutonomousMappingWords.studioRowTitle,
-                           AutonomousMappingWords.studioRowLine,
-                           AutonomousMappingWords.studioRowSymbol)
+                    HubRow(RoomMap.title, RoomMap.rowLine, "map")
                 }
             } header: {
                 SectionHeading(text: "Goals")
