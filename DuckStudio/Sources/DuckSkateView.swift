@@ -5,7 +5,9 @@ import DuckKit
 import DuckRender
 import StudioKit
 
-/// Duck skate: the practice duck on its roller skates, down a course in the air.
+/// Duck skate: the practice duck on its roller skates, down a toy course laid
+/// through real places: Central Park from the USGS survey and OpenStreetMap,
+/// a playground, a backyard and a living room at their real sizes.
 ///
 /// A GAME, AND THE SCREEN SAYS SO before the first run. Everything that decides
 /// the run - the speed, the corners pushing outward, the jumps, the levels - is
@@ -14,9 +16,12 @@ import StudioKit
 /// Pollen's roller blades and swizzling with the roller policy's own recording,
 /// and a camera that `DuckSkate.chase` places.
 ///
-/// DRESSED LIKE THE MICRODUCK PAGE. Black cards, cream paper, four neons, tall
-/// condensed capitals split cyan and pink, square stickers with hard shadows
-/// at a slight tilt, scanlines, a ticker and a turning sunburst. The inks and
+/// THE PLACE LOOKS REAL; THE GAME LOOKS LIKE THE MICRODUCK PAGE. The ground,
+/// trees and buildings are natural colours (`SkateScenery`); the toy course,
+/// the cards and the words wear the page's black, cream and four neons, tall
+/// condensed capitals split cyan and pink, and square stickers with hard
+/// shadows. Scanlines, the ticker and the sunburst stay on the menu card;
+/// while skating, one small shout at a time. The inks and
 /// measures are `DuckSkate.Look`; the shouts are `DuckSkate.Hype`. Motion
 /// stops (scanlines, ticker, sunburst, bobbing) when Reduce Motion is on.
 struct DuckSkateView: View {
@@ -26,8 +31,12 @@ struct DuckSkateView: View {
     var body: some View {
         ZStack {
             SkateContainer(model: model).ignoresSafeArea()
-            Scanlines(still: still).ignoresSafeArea().allowsHitTesting(false)
-            ShoutLayer(shouts: model.shouts, still: still).allowsHitTesting(false)
+            // The tube's scanlines sit over the menu card only: over the
+            // course they were noise between the player and the way ahead.
+            if model.showsPanel {
+                Scanlines(still: still).ignoresSafeArea().allowsHitTesting(false)
+            }
+            ShoutLayer(shouts: model.shouts.suffix(1), still: still).allowsHitTesting(false)
             if let left = model.countdown {
                 CountdownNumber(text: DuckSkate.Words.countdown(left: left), still: still)
                     .allowsHitTesting(false)
@@ -62,6 +71,7 @@ struct DuckSkateView: View {
         return VStack(alignment: .leading, spacing: SkateMetric.gap) {
             HStack(alignment: .firstTextBaseline) {
                 ChromaText(DuckSkate.Words.levelSticker(run), size: SkateMetric.hudTitle)
+                    .layoutPriority(1)
                 Spacer()
                 Text(String(format: "%.1f s", run.time))
                     .font(.arcade(SkateMetric.hudTitle))
@@ -131,9 +141,10 @@ struct DuckSkateView: View {
                     .sticker(fill: .yellow, tilt: DuckSkate.Look.tilts[0], shadowSize: 3)
                     .bob(still: still)
                 ChromaText(DuckSkate.Words.shoutTitle, size: SkateMetric.title)
-                Text(DuckSkate.Words.levelSticker(run))
+                Text(DuckSkate.Words.placeSticker(run, place: model.scenery.place))
                     .font(.arcade(SkateMetric.hudTitle))
                     .foregroundStyle(Color(.ink))
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, SkateMetric.pad)
                     .padding(.vertical, SkateMetric.gap / 2)
                     .sticker(fill: .cyan, tilt: DuckSkate.Look.tilts[3], shadowSize: 3)
@@ -172,6 +183,13 @@ struct DuckSkateView: View {
                 .foregroundStyle(Color(.cream).opacity(0.6))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if let credit = model.scenery.credit {
+                Text(credit)
+                    .font(.caption2)
+                    .foregroundStyle(Color(.cream).opacity(0.45))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(SkateMetric.pad * 1.5)
         .frame(maxWidth: SkateMetric.panelWidth)
@@ -326,7 +344,7 @@ private struct Scanlines: View {
                     lines.addRect(CGRect(x: 0, y: y, width: size.width, height: 1))
                     y += pitch
                 }
-                context.fill(lines, with: .color(Color(.ink).opacity(0.12)))
+                context.fill(lines, with: .color(Color(.ink).opacity(0.07)))
             }
         }
     }
@@ -444,15 +462,15 @@ private struct CountdownNumber: View {
 
 /// The shouts, stacked under the HUD, popping in and fading out.
 private struct ShoutLayer: View {
-    let shouts: [DuckSkate.Shout]
+    let shouts: ArraySlice<DuckSkate.Shout>
     let still: Bool
 
     var body: some View {
         VStack(spacing: 10) {
             ForEach(shouts) { shout in
-                ChromaText(shout.text, size: shout.big ? 40 : 24, face: shout.ink)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 4)
+                ChromaText(shout.text, size: shout.big ? 30 : 20, face: shout.ink)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3)
                     .sticker(fill: .ink, shadow: shout.ink,
                              tilt: DuckSkate.Look.tilts[shout.id % DuckSkate.Look.tilts.count],
                              shadowSize: 4)
@@ -461,7 +479,7 @@ private struct ShoutLayer: View {
                                               removal: .move(edge: .top).combined(with: .opacity)))
             }
         }
-        .padding(.top, 150)
+        .padding(.top, 118)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.spring(response: 0.32, dampingFraction: 0.5), value: shouts.map(\.id))
     }
@@ -486,6 +504,8 @@ final class SkateModel: ObservableObject {
     /// Seconds since the screen opened, for anything that wobbles.
     private(set) var clock = 0.0
     private(set) var progress = DuckSkate.Progress()
+    /// Where this level is and what is around the course. Worked out once a level.
+    private(set) var scenery: DuckSkate.Scenery
     private var running = false
     private var hype = DuckSkate.Hype()
     private var born: [Int: Double] = [:]
@@ -495,7 +515,9 @@ final class SkateModel: ObservableObject {
         let start = min(progress.unlocked, DuckSkate.levelCount)
         self.progress = progress
         self.levelNumber = start
-        self.run = DuckSkate.Run(level: DuckSkate.level(start))
+        let run = DuckSkate.Run(level: DuckSkate.level(start))
+        self.run = run
+        self.scenery = DuckSkate.scenery(run.level, track: run.track)
     }
 
     var showsPanel: Bool { (run.phase == .ready && countdown == nil) || run.isFinished }
@@ -505,6 +527,7 @@ final class SkateModel: ObservableObject {
         guard n != levelNumber || run.isFinished else { return }
         levelNumber = n
         run = DuckSkate.Run(level: DuckSkate.level(n))
+        scenery = DuckSkate.scenery(run.level, track: run.track)
         running = false
         countdown = nil
         layout += 1
@@ -544,7 +567,8 @@ final class SkateModel: ObservableObject {
         }
         guard running else { return [] }
         let events = run.advance(dt: dt, throttle: stick.x, steer: stick.y)
-        say(hype.take(events, run: run))
+        let pose = run.pose
+        say(hype.take(events, run: run, wet: scenery.wet(pose.east, pose.north)))
         for event in events {
             switch event {
             case .picked(.duckling): Haptic.connected()
@@ -609,7 +633,6 @@ final class SkateCoordinator: NSObject {
     private(set) var built: Int?
     private var root: AnchorEntity?
     private let camera = PerspectiveCamera()
-    private var burst: Entity?
     private var duck: DuckGhostEntity?
     private var things: [Int: Entity] = [:]
     private var clips: [DuckTrajectory.Clip: DuckTrajectory] = [:]
@@ -687,7 +710,7 @@ final class SkateCoordinator: NSObject {
         fill.look(at: .zero, from: SIMD3<Float>(-3, 3, -2), relativeTo: nil)
         anchor.addChild(fill)
         anchor.addChild(camera)
-        addSunburst(theme)
+        anchor.addChild(SkateScenery.build(model.scenery))
 
         addCourse(run.track, theme: theme, to: anchor)
         addThings(level, track: run.track, to: anchor)
@@ -707,33 +730,13 @@ final class SkateCoordinator: NSObject {
         drawDuck(run, dt: 0, now: 0)
     }
 
-    /// The page's sunburst, far behind everything and riding with the camera.
-    private func addSunburst(_ theme: DuckSkate.World) {
-        burst?.removeFromParent()
-        var rays = Quads()
-        let wedges = 20, reach: Float = 260
-        for i in 0..<wedges where i % 2 == 0 {
-            let a = Float(i) / Float(wedges) * 2 * .pi
-            let b = a + 2 * .pi / Float(wedges)
-            rays.add(.zero, SIMD3(reach * cos(a), reach * sin(a), 0),
-                     SIMD3(reach * cos(b), reach * sin(b), 0), SIMD3(reach * cos(b), reach * sin(b), 0))
-        }
-        let sky = theme.sky, band = theme.band
-        let mix = 0.22
-        let tint = UIColor(red: sky.0 + (band.0 - sky.0) * mix, green: sky.1 + (band.1 - sky.1) * mix,
-                           blue: sky.2 + (band.2 - sky.2) * mix, alpha: 1)
-        let entity = rays.entity(UnlitMaterial(color: tint))
-        entity.position = SIMD3(0, 8, -150)
-        camera.addChild(entity)
-        burst = entity
-    }
-
     // MARK: - the course
 
-    /// The ribbon, its edge stripes, kerbs, speed bands, the water under it,
-    /// and the nest at the end. Built as four meshes, not one entity a metre.
+    /// The toy course: the ribbon, its edge stripes, kerbs, speed bands, and
+    /// the nest at the end. Built as four meshes, not one entity a metre. The
+    /// place around it, legs included, is `SkateScenery`.
     private func addCourse(_ track: DuckSkate.Track, theme: DuckSkate.World, to anchor: AnchorEntity) {
-        var top = Quads(), edge = Quads(), bands = Quads(), sides = Quads()
+        var top = SkateQuads(), edge = SkateQuads(), bands = SkateQuads(), sides = SkateQuads()
         let samples = track.samples
         let thick = 0.1
         for i in 0..<(samples.count - 1) {
@@ -778,27 +781,6 @@ final class SkateCoordinator: NSObject {
         anchor.addChild(bands.entity(flat(inks.band)))
         anchor.addChild(sides.entity(flat(.ink)))
 
-        // Water (or bath, or counter) under everything, flat like print.
-        let easts = samples.map(\.east), norths = samples.map(\.north), heights = samples.map(\.height)
-        let low = (heights.min() ?? 0) - 1.6
-        let cx = ((easts.min() ?? 0) + (easts.max() ?? 0)) / 2
-        let cn = ((norths.min() ?? 0) + (norths.max() ?? 0)) / 2
-        let span = Float(max((easts.max() ?? 0) - (easts.min() ?? 0), (norths.max() ?? 0) - (norths.min() ?? 0)) + 60)
-        let water = ModelEntity(mesh: .generatePlane(width: span, depth: span), materials: [flat(inks.below)])
-        water.position = world(cx, cn, low)
-        anchor.addChild(water)
-        // Scenery floating on it, scattered the same way every time.
-        for i in 0..<40 {
-            let k = Double(i)
-            let r = 3 + (k * 7.31).truncatingRemainder(dividingBy: 14)
-            let angle = k * 2.399
-            let s = samples[min(Int(Double(samples.count - 1) * (k / 40)), samples.count - 1)]
-            let spot = world(s.east + cos(angle) * r, s.north + sin(angle) * r, low + 0.01)
-            let piece = decoration(theme, index: i, at: spot)
-            piece.name = "float"
-            anchor.addChild(piece)
-        }
-
         // The nest at the finish, under a pink banner on cyan posts.
         let end = track.at(track.length)
         let nest = Entity()
@@ -822,30 +804,6 @@ final class SkateCoordinator: NSObject {
         nest.position = world(end.east, end.north, end.height)
         nest.orientation = simd_quatf(angle: Float(end.heading), axis: SIMD3<Float>(0, 1, 0))
         anchor.addChild(nest)
-    }
-
-    /// Floating scenery, in the page's inks: sticker-bright pads, bubbles, buns.
-    private func decoration(_ theme: DuckSkate.World, index: Int, at spot: SIMD3<Float>) -> Entity {
-        let pop: [Ink] = [.yellow, .pink, .cyan, .orange, .lilac]
-        switch theme {
-        case .pond, .moonlight:
-            let pad = ModelEntity(mesh: .generatePlane(width: 0.7, depth: 0.7, cornerRadius: 0.35),
-                                  materials: [flat(pop[index % pop.count])])
-            pad.position = spot
-            return pad
-        case .bathtub:
-            let bubble = ModelEntity(mesh: .generateSphere(radius: 0.15 + Float(index % 3) * 0.08),
-                                     materials: [SimpleMaterial(color: index % 4 == 0 ? colour(.pink) : colour(.cream),
-                                                                roughness: 0.1, isMetallic: false)])
-            bubble.position = spot
-            return bubble
-        case .bakery:
-            let loaf = ModelEntity(mesh: .generateBox(size: SIMD3<Float>(0.8, 0.35, 0.45), cornerRadius: 0.15),
-                                   materials: [SimpleMaterial(color: index % 3 == 0 ? colour(.pink) : colour(.orange),
-                                                              roughness: 0.8, isMetallic: false)])
-            loaf.position = spot + SIMD3<Float>(0, 0.17, 0)
-            return loaf
-        }
     }
 
     // MARK: - things on the course
@@ -963,8 +921,6 @@ final class SkateCoordinator: NSObject {
         drawDuck(run, dt: dt, now: now)
         followTheDuck(run, t: t)
         fly(Float(dt))
-        burst?.orientation = simd_quatf(angle: t * 2 * .pi / Float(DuckSkate.Look.sunburstTurn),
-                                         axis: SIMD3<Float>(0, 0, 1))
         placeCamera(run, snap: false, jolt: model.jolt, now: now)
     }
 
@@ -1037,7 +993,10 @@ final class SkateCoordinator: NSObject {
                 squash = 1
                 spray(at: feet, inks: [.cream, .paper], count: 8, speed: 0.6)
             case .bumped: spray(at: feet + SIMD3(0, 0.12, 0), inks: [.orange, .yellow], count: 10, speed: 1.1)
-            case .splashed: spray(at: feet, inks: [.cyan, .cream], count: 22, speed: 1.6)
+            case .splashed:
+                let pose = run.pose
+                let wet = model?.scenery.wet(pose.east, pose.north) ?? false
+                spray(at: feet, inks: wet ? [.cyan, .cream] : [.paper, .lilac], count: 22, speed: 1.6)
             case .backOn: trail = []
             case .finished:
                 cheering = 0
@@ -1114,7 +1073,12 @@ final class SkateCoordinator: NSObject {
             if t < 1.6 { hop = 0.1 * abs(sin(t * 6)) }
             spin = min(t, 0.8) / 0.8 * 2 * .pi
         }
-        duck.position = world(pose.east, pose.north, pose.height + hop)
+        var height = pose.height + hop
+        if case .falling = run.phase, let scenery = model?.scenery {
+            // Off the track, the duck lands on what is under it, not through it.
+            height = max(height, scenery.ground(pose.east, pose.north))
+        }
+        duck.position = world(pose.east, pose.north, height)
         var turn = simd_quatf(angle: Float(pose.heading + spin), axis: SIMD3<Float>(0, 1, 0))
             * simd_quatf(angle: Float(pose.lean), axis: SIMD3<Float>(1, 0, 0))
         if case .falling(let t) = run.phase {
@@ -1147,32 +1111,3 @@ final class SkateCoordinator: NSObject {
     }
 }
 
-/// Quads gathered into one mesh. RealityKit draws one entity with ten
-/// thousand triangles far faster than ten thousand entities.
-private struct Quads {
-    var positions: [SIMD3<Float>] = []
-    var normals: [SIMD3<Float>] = []
-    var indices: [UInt32] = []
-
-    mutating func add(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ d: SIMD3<Float>) {
-        // BOTH FACES, because RealityKit culls back faces and which way a quad
-        // faces depends on which side of the course it is on. Twice the
-        // triangles is cheap; a course with invisible stretches is not.
-        let n = simd_normalize(simd_cross(b - a, c - a))
-        let base = UInt32(positions.count)
-        positions += [a, b, c, d, a, b, c, d]
-        normals += [n, n, n, n, -n, -n, -n, -n]
-        indices += [base, base + 1, base + 2, base, base + 2, base + 3,
-                    base + 4, base + 6, base + 5, base + 4, base + 7, base + 6]
-    }
-
-    func entity(_ material: some RealityKit.Material) -> Entity {
-        guard !positions.isEmpty else { return Entity() }
-        var descriptor = MeshDescriptor(name: "course")
-        descriptor.positions = MeshBuffers.Positions(positions)
-        descriptor.normals = MeshBuffers.Normals(normals)
-        descriptor.primitives = .triangles(indices)
-        guard let mesh = try? MeshResource.generate(from: [descriptor]) else { return Entity() }
-        return ModelEntity(mesh: mesh, materials: [material])
-    }
-}

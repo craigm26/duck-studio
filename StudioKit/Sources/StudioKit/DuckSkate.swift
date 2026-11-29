@@ -97,24 +97,42 @@ public enum DuckSkate {
         }
     }
 
-    /// The look of a level: the scenery the course hangs over.
+    /// Where a level is: a real place the toy course is laid through. Central
+    /// Park is the real ground and map (see `DuckSkatePlaces.swift`); the
+    /// other three are built from things at their real sizes, so the duck is
+    /// as small among them as it would be.
     public enum World: String, Equatable, Sendable, CaseIterable {
-        case pond, bathtub, bakery, moonlight
+        case centralPark, playground, backyard, livingRoom
 
         public var name: String {
             switch self {
-            case .pond: return "Pond"
-            case .bathtub: return "Bathtub"
-            case .bakery: return "Bakery"
-            case .moonlight: return "Moonlit pond"
+            case .centralPark: return "Central Park"
+            case .playground: return "Playground"
+            case .backyard: return "Backyard"
+            case .livingRoom: return "Living room"
             }
         }
 
-        /// Colours as RGB, 0…1, so the kit can be tested without UIKit. Every
-        /// one is a `Look` ink: the microduck page's black, cream and four neons.
-        public var sky: (Double, Double, Double) { inks.sky.rgb }
-        /// What is under the course: water, bath water, a counter, night water.
-        public var below: (Double, Double, Double) { inks.below.rgb }
+        /// How high the toy course stands off the floor at its lowest, metres.
+        public var deck: Double {
+            switch self {
+            case .centralPark: return 0.4
+            case .playground: return 0.6
+            case .backyard: return 0.5
+            case .livingRoom: return 0.45
+            }
+        }
+
+        /// The sky (or, indoors, the far walls), RGB 0…1.
+        public var sky: (Double, Double, Double) {
+            switch self {
+            case .centralPark: return (0.64, 0.80, 0.95)
+            case .playground: return (0.56, 0.78, 0.98)
+            case .backyard: return (0.98, 0.83, 0.62)
+            case .livingRoom: return (0.93, 0.88, 0.80)
+            }
+        }
+
         /// The skating surface.
         public var surface: (Double, Double, Double) { inks.surface.rgb }
         /// The edge stripe, so the edge reads at speed.
@@ -122,12 +140,14 @@ public enum DuckSkate {
         /// The bands across the course every two metres.
         public var band: (Double, Double, Double) { inks.band.rgb }
 
-        public var inks: (sky: Look.Ink, below: Look.Ink, surface: Look.Ink, edge: Look.Ink, band: Look.Ink) {
+        /// The toy course is the one thing in the scene in the microduck
+        /// page's inks: cream track, neon edges and bands.
+        public var inks: (surface: Look.Ink, edge: Look.Ink, band: Look.Ink) {
             switch self {
-            case .pond: return (.lilac, .card, .cream, .orange, .yellow)
-            case .bathtub: return (.cyan, .deepTeal, .cream, .pink, .cyan)
-            case .bakery: return (.yellow, .burnt, .paper, .ink, .orange)
-            case .moonlight: return (.ink, .deepTeal, .night, .cyan, .pink)
+            case .centralPark: return (.cream, .orange, .yellow)
+            case .playground: return (.cream, .pink, .cyan)
+            case .backyard: return (.cream, .lilac, .orange)
+            case .livingRoom: return (.cream, .orange, .pink)
             }
         }
     }
@@ -500,17 +520,19 @@ public enum DuckSkate {
     /// Lives here because the app may point a camera but not work out where.
     public static func chase(_ run: Run) -> (eye: (Double, Double, Double), look: (Double, Double, Double)) {
         let here = run.track.at(run.s)
-        let ahead = run.track.at(run.s + 1.2)
+        // Aim well up the course and stand a little higher, so the duck sits
+        // low in the picture and most of the screen is the way ahead.
+        let ahead = run.track.at(run.s + 3.2)
         let duck = run.pose
-        let back = 1.5 + run.speed * 0.12
+        let back = 1.6 + run.speed * 0.12
         // Keep the camera on the course's centre line, half-following the
         // duck across, so a hard steer does not swing the whole picture.
         let cam = here.point(x: run.x * 0.5)
         let eye = (cam.east - cos(here.heading) * back,
                    cam.north - sin(here.heading) * back,
-                   max(here.height, duck.height - 0.6) + 0.75)
-        let aim = ahead.point(x: run.x * 0.6)
-        return (eye, (aim.east, aim.north, ahead.height + 0.1))
+                   max(here.height, duck.height - 0.6) + 0.95)
+        let aim = ahead.point(x: run.x * 0.4)
+        return (eye, (aim.east, aim.north, ahead.height + 0.05))
     }
 
     // MARK: - levels
@@ -742,7 +764,7 @@ public enum DuckSkate {
                 parts.append("\(run.ducklings) of \(run.level.ducklings) ducklings")
                 if run.falls > 0 { parts.append("\(run.falls) splash\(run.falls == 1 ? "" : "es")") }
                 return parts.joined(separator: ", ") + "."
-            case .falling: return "Splash. Back to the last checkpoint."
+            case .falling: return "Off the track. Back to the last checkpoint."
             default:
                 return "\(run.crumbs) crumbs · \(run.ducklings)/\(run.level.ducklings) ducklings"
             }

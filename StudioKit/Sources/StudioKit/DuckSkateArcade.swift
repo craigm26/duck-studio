@@ -88,7 +88,7 @@ extension DuckSkate {
         /// Seconds for the sunburst to turn once.
         public static let sunburstTurn = 24.0
         /// How long a shout stays up, seconds.
-        public static let shoutSeconds = 1.1
+        public static let shoutSeconds = 0.9
         /// The countdown before a run, seconds.
         public static let countdown = 2.4
     }
@@ -102,11 +102,20 @@ extension DuckSkate {
     }
 
     /// Turns a run's events into shouts. Feed it every tick's events.
+    ///
+    /// QUIET BY DESIGN, after the first build on a phone: shouting every
+    /// third crumb, every bump and every lily pad covered the course the
+    /// player was trying to read. It now speaks only for what a player would
+    /// want to hear about: a duckling, the whole flock, real air, going off
+    /// the track, a crumb streak in tens, and the finish. The rest shows in
+    /// the HUD (the turbo flash, the duckling dots) or not at all.
     public struct Hype: Equatable, Sendable {
         /// Crumbs picked within this long of the last one keep a streak going.
         public static let streakGap = 1.0
+        /// A streak is called out at every multiple of this.
+        public static let streakCall = 10
         /// Air time that counts as big, seconds.
-        public static let bigAir = 0.55
+        public static let bigAir = 0.7
 
         public private(set) var streak = 0
         private var lastCrumb = -10.0
@@ -115,7 +124,9 @@ extension DuckSkate {
 
         public init() {}
 
-        public mutating func take(_ events: [Event], run: Run) -> [Shout] {
+        /// `wet`: whether what is under the duck where it went off is water,
+        /// for SPLASH rather than TUMBLE.
+        public mutating func take(_ events: [Event], run: Run, wet: Bool = true) -> [Shout] {
             var out: [Shout] = []
             func say(_ text: String, _ ink: Look.Ink, big: Bool) {
                 count += 1
@@ -126,26 +137,22 @@ extension DuckSkate {
                 case .picked(.crumb):
                     streak = run.time - lastCrumb <= Self.streakGap ? streak + 1 : 1
                     lastCrumb = run.time
-                    if streak >= 3 { say(Words.streak(streak), .yellow, big: false) }
+                    if streak % Self.streakCall == 0 { say(Words.streak(streak), .yellow, big: false) }
                 case .picked(.duckling):
                     if run.ducklings == run.level.ducklings {
                         say(Words.fullFlock, .pink, big: true)
                     } else {
-                        say(Words.duckling(run.ducklings, of: run.level.ducklings), .yellow, big: true)
+                        say(Words.duckling(run.ducklings, of: run.level.ducklings), .yellow, big: false)
                     }
-                case .picked(.lilyPad): say(Words.turbo, .cyan, big: true)
-                case .picked: break
-                case .bumped: say(Words.bonk, .orange, big: true)
+                case .picked, .bumped, .backOn: break
                 case .jumped: leftGround = run.time
                 case .landed:
                     let air = leftGround.map { run.time - $0 } ?? 0
                     leftGround = nil
-                    say(air >= Self.bigAir ? Words.bigAir(air) : Words.nice, air >= Self.bigAir ? .pink : .lilac,
-                        big: air >= Self.bigAir)
+                    if air >= Self.bigAir { say(Words.bigAir(air), .pink, big: false) }
                 case .splashed:
                     streak = 0; leftGround = nil
-                    say(Words.splash, .cyan, big: true)
-                case .backOn: say(Words.backOn, .cream, big: false)
+                    say(wet ? Words.splash : Words.tumble, .cyan, big: true)
                 case .finished:
                     say(run.stars == 3 ? Words.perfect : Words.nested, run.stars == 3 ? .yellow : .orange, big: true)
                 }
@@ -171,13 +178,14 @@ extension DuckSkate.Words {
     public static let shoutTitle = "DUCK SKATE"
     public static let kicker = "Practice duck · on wheels"
     public static let ticker =
-        "★ 30 courses ★ Catch the ducklings ★ Lily pads go faster ★ Mind the geese ★ Gaps want speed "
+        "★ Central Park ★ Playground ★ Backyard ★ Living room ★ Catch the ducklings ★ Gaps want speed "
     public static let go = "SKATE!"
     public static let fullFlock = "FULL FLOCK!"
     public static let turbo = "TURBO!"
     public static let bonk = "BONK!"
     public static let nice = "NICE!"
     public static let splash = "SPLASH!"
+    public static let tumble = "TUMBLE!"
     public static let backOn = "BACK ON"
     public static let perfect = "PERFECT!"
     public static let nested = "NESTED!"
@@ -200,6 +208,11 @@ extension DuckSkate.Words {
     /// The level line on the ready card, in capitals for the sticker.
     public static func levelSticker(_ run: DuckSkate.Run) -> String {
         "LEVEL \(run.level.number) · \(run.level.world.name.uppercased())"
+    }
+
+    /// The ready card's place line: the level and, in the park, where in it.
+    public static func placeSticker(_ run: DuckSkate.Run, place: String) -> String {
+        "LEVEL \(run.level.number) · \(place.uppercased())"
     }
 
     public static func picker(level: Int, open: Int, stars: Int) -> String {
