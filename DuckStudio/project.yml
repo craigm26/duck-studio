@@ -142,7 +142,7 @@ targets:
         # is a crash rather than a refusal. The sentence is the one iOS shows in
         # the prompt, so it says what the app will do with the radio and nothing
         # broader: this app scans for one service UUID and talks to robots.
-        NSBluetoothAlwaysUsageDescription: Microduck Studio uses Bluetooth to find a Microduck robot on and around you, pair with it, and ask it which software it is running. It does not use Bluetooth for anything else.
+        NSBluetoothAlwaysUsageDescription: Microduck Studio uses Bluetooth to find a Microduck robot near you, pair with it, ask it which software it is running, and switch exploring on and off. Nothing it learns over Bluetooth leaves your phone.
         # REQUIRED because this ships to iPad as well as iPhone. iPad
         # multitasking demands all four, and App Store Connect rejects the
         # upload outright without them — "No orientations were specified" — at
