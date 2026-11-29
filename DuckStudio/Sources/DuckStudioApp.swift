@@ -45,8 +45,8 @@ enum StudioDestination: String, Identifiable, Hashable, CaseIterable {
     case mimic
     /// Build 91: the two tabs that folded into Studio.
     case behaviours, learn
-    /// Monocular ground-segmentation autonomous mapping & conversational exploration.
-    case autonomousMapping
+    /// Explore my room: the duck's own map, read through Pollen's rendezvous.
+    case roomMap
 
     var id: String { rawValue }
 
@@ -312,6 +312,7 @@ struct DuckStudioApp: App {
                 }
                 .environmentObject(router)
                 .environmentObject(poses)
+                .environmentObject(remote)
                 .stopPill()
             }
             // "ADD YOUR DUCK", from the Duck sheet: the welcome again, from the Wi-Fi page.
@@ -354,6 +355,7 @@ struct DuckStudioApp: App {
             .task { await remote.list() }
             .environmentObject(router)
             .environmentObject(poses)
+            .environmentObject(remote)
             // LARGE TITLES ARE THE DEFAULT AND THE ROOT DOES NOT IMPOSE THEM.
             // A `NavigationStack` root already gets a large title, so every tab
             // root is large without a word being said — and a screen that wants

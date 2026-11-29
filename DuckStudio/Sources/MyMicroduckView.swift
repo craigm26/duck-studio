@@ -975,8 +975,8 @@ extension MyMicroduckView {
 // MARK: - from anywhere
 
 extension MyMicroduckView {
-    /// The account's Microducks, through Pollen's rendezvous — listed, not yet
-    /// driven. Stage 1 of docs/REMOTE-REACH.md.
+    /// The account's Microducks, through Pollen's rendezvous: listed (stage 1
+    /// of docs/REMOTE-REACH.md) and their maps read (stage 2, `RoomMapView`).
     @ViewBuilder var remoteSection: some View {
         Section {
             if remote.signedIn {
@@ -987,6 +987,13 @@ extension MyMicroduckView {
                 ForEach(remote.ducks, id: \.peerID) { duck in
                     Label(RemoteReach.line(duck), systemImage: "globe")
                         .font(.footnote.monospacedDigit()).foregroundStyle(Theme.textPrimary)
+                }
+                if !remote.ducks.isEmpty {
+                    NavigationLink {
+                        RoomMapView()
+                    } label: {
+                        HubRow(RoomMap.title, RoomMap.rowLine, "map")
+                    }
                 }
                 if let session = remote.session {
                     Text(RemoteReach.signedIn(until: session.expires))
@@ -1010,7 +1017,7 @@ extension MyMicroduckView {
             SectionHeading(text: RemoteReach.heading)
         } footer: {
             if detail.shows(.notes) {
-                Text(RemoteReach.controlWaits).foregroundStyle(Theme.textSecondary)
+                Text(RemoteReach.controlNow).foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
