@@ -71,7 +71,10 @@ private struct NearbyRoomView: View {
     var body: some View {
         Group {
             if radio.stage == .connected, let store = holder.store {
-                RoomMapPanel(store: store)
+                VStack(spacing: 18) {
+                    RoomMapPanel(store: store)
+                    if let talk = holder.talk { TalkToDuckCard(session: talk) }
+                }
             } else {
                 stageCard
             }
@@ -82,6 +85,7 @@ private struct NearbyRoomView: View {
             guard stage == .connected else { return }
             let store = RoomMapStore(name: radio.duckName)
             holder.store = store
+            holder.talk = TalkToDuckSession(caller: radio)
             Task { await store.attach(radio) }
         }
     }
@@ -132,6 +136,7 @@ private struct NearbyRoomView: View {
 @MainActor
 private final class StoreHolder: ObservableObject {
     @Published var store: RoomMapStore?
+    @Published var talk: TalkToDuckSession?
 }
 
 // MARK: - from anywhere, through Pollen's rendezvous
