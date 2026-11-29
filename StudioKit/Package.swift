@@ -84,7 +84,8 @@ let package = Package(
             // are copied too: `cardreader/duckcards/packs` holds the same files, byte for
             // byte (`scripts/check_duckcards_vectors.sh`).
             resources: [.copy("Resources/StairsChallenge"), .copy("Resources/Planner"),
-                        .copy("Resources/DuckCards"), .copy("Resources/DuckPacks")]
+                        .copy("Resources/DuckCards"), .copy("Resources/DuckPacks"),
+                        .copy("Resources/SkatePlaces")]
         ),
         // THE ONLY TARGET THAT IMPORTS THE MCP SDK. Apple platforms only: the SDK's HTTP client
         // has no server-sent events on Linux, and the kit's Linux tests must not depend on a

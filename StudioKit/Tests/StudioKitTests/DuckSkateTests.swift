@@ -46,7 +46,7 @@ final class DuckSkateTests: XCTestCase {
     }
 
     private func straight(kerbs: Bool) -> S.Level {
-        S.Level(number: 0, world: .pond,
+        S.Level(number: 0, world: .centralPark,
                 pieces: [S.Piece(length: 10, width: 1, kerbs: kerbs)],
                 things: [], checkpoints: [0], par: 5)
     }
@@ -78,7 +78,7 @@ final class DuckSkateTests: XCTestCase {
     }
 
     private func gap(_ length: Double) -> S.Level {
-        S.Level(number: 0, world: .pond,
+        S.Level(number: 0, world: .centralPark,
                 pieces: [S.Piece(length: 6, kerbs: true), S.Piece(length: 1.2, rise: 0.3, kerbs: true),
                          S.Piece(length: length, floor: false), S.Piece(length: 3, kerbs: true)],
                 things: [], checkpoints: [0], par: 5)
@@ -99,7 +99,7 @@ final class DuckSkateTests: XCTestCase {
     }
 
     func testCornersPushOutwardHarderWhenFaster() {
-        let bend = S.Level(number: 0, world: .pond,
+        let bend = S.Level(number: 0, world: .centralPark,
                            pieces: [S.Piece(length: 8, turn: 2.5, width: 3)],
                            things: [], checkpoints: [0], par: 5)
         var slow = S.Run(level: bend), fast = S.Run(level: bend)
@@ -111,7 +111,7 @@ final class DuckSkateTests: XCTestCase {
     }
 
     func testThingsArePickedOnceAndGeeseBump() {
-        let level = S.Level(number: 0, world: .pond,
+        let level = S.Level(number: 0, world: .centralPark,
                             pieces: [S.Piece(length: 10, kerbs: true)],
                             things: [S.Thing(id: 0, kind: .crumb, s: 2, x: 0),
                                      S.Thing(id: 1, kind: .duckling, s: 3, x: 0),
@@ -183,7 +183,7 @@ final class DuckSkateProgressTests: XCTestCase {
         XCTAssertEqual(progress.stars, [1: 3, 2: 1])
         XCTAssertEqual(progress.unlocked, 3)
         XCTAssertEqual(DuckSkate.Progress(saved: progress.saved), progress)
-        var run = DuckSkate.Run(level: DuckSkate.Level(number: 3, world: .pond,
+        var run = DuckSkate.Run(level: DuckSkate.Level(number: 3, world: .centralPark,
             pieces: [DuckSkate.Piece(length: 3, kerbs: true)], things: [], checkpoints: [0], par: 99))
         while !run.isFinished { run.advance(dt: 0.1, throttle: 1, steer: 0) }
         progress.record(run)
@@ -195,7 +195,7 @@ final class DuckSkateProgressTests: XCTestCase {
 
 final class DuckSkateLeanTests: XCTestCase {
     func testTheDuckLeansIntoALeftBend() {
-        let level = DuckSkate.Level(number: 0, world: .pond,
+        let level = DuckSkate.Level(number: 0, world: .centralPark,
             pieces: [DuckSkate.Piece(length: 8, turn: 2, width: 3)], things: [], checkpoints: [0], par: 9)
         var run = DuckSkate.Run(level: level)
         run.advance(dt: 0.3, throttle: 1, steer: 1)

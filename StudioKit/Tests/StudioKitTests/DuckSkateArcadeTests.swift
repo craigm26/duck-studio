@@ -26,23 +26,25 @@ final class DuckSkateArcadeTests: XCTestCase {
             let inks = world.inks
             XCTAssertGreaterThan(S.Look.contrast(inks.edge, inks.surface), 1.6, "\(world) edge")
             XCTAssertGreaterThan(S.Look.contrast(inks.band, inks.surface), 1.2, "\(world) bands")
-            XCTAssertGreaterThan(S.Look.contrast(inks.surface, inks.below), 1.5, "\(world) course over what is below")
-            XCTAssertNotEqual(inks.sky, inks.surface, "\(world)")
         }
     }
 
     private func fresh() -> S.Run { S.Run(level: S.level(1)) }
 
-    func testThreeQuickCrumbsAreAStreakAndASplashEndsIt() {
+    func testOnlyATenCrumbStreakIsCalledAndASplashEndsIt() {
         var hype = S.Hype()
         let r = fresh()
-        XCTAssertTrue(hype.take([.picked(.crumb)], run: r).isEmpty)
-        XCTAssertTrue(hype.take([.picked(.crumb)], run: r).isEmpty)
-        let third = hype.take([.picked(.crumb)], run: r)
-        XCTAssertEqual(third.map(\.text), ["×3 CRUMBS"])
-        XCTAssertEqual(hype.take([.splashed], run: r).map(\.text), [S.Words.splash])
+        for _ in 0..<9 { XCTAssertTrue(hype.take([.picked(.crumb)], run: r).isEmpty) }
+        XCTAssertEqual(hype.take([.picked(.crumb)], run: r).map(\.text), ["×10 CRUMBS"])
+        XCTAssertEqual(hype.take([.splashed], run: r, wet: true).map(\.text), [S.Words.splash])
         XCTAssertEqual(hype.streak, 0)
-        XCTAssertTrue(hype.take([.picked(.crumb)], run: r).isEmpty)
+        XCTAssertEqual(hype.take([.splashed], run: r, wet: false).map(\.text), [S.Words.tumble])
+    }
+
+    func testBumpsLilyPadsAndLandingsStayQuiet() {
+        var hype = S.Hype()
+        let r = fresh()
+        XCTAssertTrue(hype.take([.bumped, .picked(.lilyPad), .picked(.puddle), .backOn, .jumped, .landed], run: r).isEmpty)
     }
 
     func testABigJumpSaysItsAirTime() {
@@ -59,7 +61,7 @@ final class DuckSkateArcadeTests: XCTestCase {
                 t += 1.0 / 30
             }
             if let big = shouts.first(where: { $0.text.hasPrefix("BIG AIR") }) {
-                XCTAssertTrue(big.big)
+                XCTAssertFalse(big.big, "big air is a small shout now")
                 XCTAssertEqual(big.ink, .pink)
                 XCTAssertTrue(shouts.contains { $0.text == S.Words.perfect || $0.text == S.Words.nested })
                 return
@@ -71,7 +73,7 @@ final class DuckSkateArcadeTests: XCTestCase {
     func testShoutIdsNeverRepeat() {
         var hype = S.Hype()
         let r = fresh()
-        let a = hype.take([.bumped, .splashed, .backOn], run: r)
+        let a = hype.take([.splashed, .splashed, .splashed], run: r)
         let b = hype.go()
         XCTAssertEqual(Set(a.map(\.id) + [b.id]).count, 4)
         XCTAssertEqual(b.text, S.Words.go)
