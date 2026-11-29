@@ -110,39 +110,24 @@ public enum DuckSkate {
             }
         }
 
-        /// Colours as RGB, 0…1, so the kit can be tested without UIKit.
-        public var sky: (Double, Double, Double) {
-            switch self {
-            case .pond: return (0.72, 0.86, 0.95)
-            case .bathtub: return (0.93, 0.95, 0.98)
-            case .bakery: return (0.99, 0.92, 0.80)
-            case .moonlight: return (0.10, 0.13, 0.27)
-            }
-        }
+        /// Colours as RGB, 0…1, so the kit can be tested without UIKit. Every
+        /// one is a `Look` ink: the microduck page's black, cream and four neons.
+        public var sky: (Double, Double, Double) { inks.sky.rgb }
         /// What is under the course: water, bath water, a counter, night water.
-        public var below: (Double, Double, Double) {
-            switch self {
-            case .pond: return (0.20, 0.55, 0.62)
-            case .bathtub: return (0.62, 0.84, 0.93)
-            case .bakery: return (0.78, 0.60, 0.42)
-            case .moonlight: return (0.08, 0.20, 0.32)
-            }
-        }
+        public var below: (Double, Double, Double) { inks.below.rgb }
         /// The skating surface.
-        public var surface: (Double, Double, Double) {
-            switch self {
-            case .pond: return (0.80, 0.76, 0.92)
-            case .bathtub: return (0.98, 0.98, 0.98)
-            case .bakery: return (0.96, 0.84, 0.62)
-            case .moonlight: return (0.55, 0.58, 0.78)
-            }
-        }
+        public var surface: (Double, Double, Double) { inks.surface.rgb }
         /// The edge stripe, so the edge reads at speed.
-        public var edge: (Double, Double, Double) {
+        public var edge: (Double, Double, Double) { inks.edge.rgb }
+        /// The bands across the course every two metres.
+        public var band: (Double, Double, Double) { inks.band.rgb }
+
+        public var inks: (sky: Look.Ink, below: Look.Ink, surface: Look.Ink, edge: Look.Ink, band: Look.Ink) {
             switch self {
-            case .pond, .moonlight: return (0.99, 0.80, 0.15)
-            case .bathtub: return (0.30, 0.62, 0.95)
-            case .bakery: return (0.55, 0.30, 0.18)
+            case .pond: return (.lilac, .card, .cream, .orange, .yellow)
+            case .bathtub: return (.cyan, .deepTeal, .cream, .pink, .cyan)
+            case .bakery: return (.yellow, .burnt, .paper, .ink, .orange)
+            case .moonlight: return (.ink, .deepTeal, .night, .cyan, .pink)
             }
         }
     }
