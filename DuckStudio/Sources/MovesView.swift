@@ -97,6 +97,11 @@ struct MovesView: View {
                     HubRow("Duck soccer", "Practice duck only. Score on a pitch.", "soccerball")
                 }
                 NavigationLink {
+                    DuckSkateView()
+                } label: {
+                    HubRow(DuckSkate.Words.title, DuckSkate.Words.row, "figure.skating")
+                }
+                NavigationLink {
                     DuckChessView(models: models)
                 } label: {
                     HubRow("Sim Chess", StudioHubWords.simChess, "crown")
