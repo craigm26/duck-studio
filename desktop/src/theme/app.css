@@ -1,0 +1,104 @@
+/* Pond Day, on a desktop. Every colour is a token from palette.css, which is
+   generated from StudioKit's Palette.swift. The rules are the iPhone app's
+   (docs/design/playful-theme.md):
+     - light first: pond-teal page, cream cards, white only for elevation;
+     - every filled control has a 2px ink outline and ink label;
+     - a 3px lip under a pressable fill, which collapses on press;
+     - one orange per region; Stop is the only red, white glyph on it. */
+
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/nunito/800.css';
+@import '@fontsource/nunito/900.css';
+
+:root {
+  --font-rounded: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --shadow-soft: 0 4px 12px rgb(16 25 28 / 0.12);
+  --edge: 2px solid var(--outline);
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--background-primary);
+}
+:root[data-appearance="dark"] { --shadow-soft: 0 4px 16px rgb(0 0 0 / 0.4); }
+@media (prefers-color-scheme: dark) {
+  :root[data-appearance="system"] { --shadow-soft: 0 4px 16px rgb(0 0 0 / 0.4); }
+}
+
+* { box-sizing: border-box; }
+html, body, #app { margin: 0; height: 100%; }
+body { overflow: hidden; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { font-family: var(--font-rounded); font-weight: 900; margin: 0; letter-spacing: -0.01em; }
+p { margin: 0; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+::selection { background: var(--action-yellow); color: var(--on-fill); }
+
+.muted { color: var(--text-tertiary); }
+.secondary { color: var(--text-secondary); }
+.small { font-size: 13px; }
+.mono { font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace; font-size: 12px; }
+
+/* ── buttons ───────────────────────────────────────────────────────────── */
+.btn {
+  --fill: var(--surface-elevated); --lip: var(--separator);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 18px;
+  border: var(--edge); border-radius: 999px;
+  background: var(--fill); color: var(--on-fill);
+  font-family: var(--font-rounded); font-weight: 800; font-size: 15px;
+  box-shadow: 0 3px 0 var(--lip);
+  cursor: pointer; user-select: none; white-space: nowrap;
+  transition: transform 60ms ease, box-shadow 60ms ease;
+}
+.btn.plain { color: var(--text-primary); --lip: var(--outline); }
+.btn:active:not(:disabled), .btn.pressed { transform: translateY(3px); box-shadow: 0 0 0 var(--lip); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.primary  { --fill: var(--action-primary);  --lip: var(--lip-action-primary); }
+.btn.yellow   { --fill: var(--action-yellow);   --lip: var(--lip-action-yellow); }
+.btn.teal     { --fill: var(--action-teal);     --lip: var(--lip-action-teal); }
+.btn.lavender { --fill: var(--action-lavender); --lip: var(--lip-action-lavender); }
+.btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; box-shadow: 0 2px 0 var(--lip); }
+.btn.small:active:not(:disabled) { transform: translateY(2px); }
+.btn.icon { padding: 0; width: 40px; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+/* ── cards, rows, chips ────────────────────────────────────────────────── */
+.card {
+  background: var(--surface-primary); border-radius: var(--radius-card);
+  border: 1px solid var(--separator); box-shadow: var(--shadow-soft);
+}
+.group { display: flex; flex-direction: column; gap: 2px; }
+.section-title {
+  font-family: var(--font-rounded); font-weight: 900; font-size: 13px; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--text-tertiary); margin: 20px 4px 8px;
+}
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border: var(--edge); border-radius: 999px; background: var(--surface-primary);
+  font-family: var(--font-rounded); font-weight: 800; font-size: 13px; color: var(--text-primary);
+}
+
+/* ── fields ───────────────────────────────────────────────────────────── */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > span { font-weight: 800; font-size: 13px; color: var(--text-secondary); }
+.field { min-width: 0; }
+.field > input, .field > select, .field > textarea { width: 100%; min-width: 0; }
+input[type="text"], input[type="password"], input[type="number"], input[type="search"], select, textarea {
+  border: var(--edge); border-radius: var(--radius-control); background: var(--surface-elevated);
+  padding: 9px 12px; min-height: 40px; color: var(--text-primary);
+}
+textarea { resize: vertical; min-height: 64px; line-height: 1.4; }
+input[type="range"] { accent-color: var(--action-primary); width: 100%; }
+input[type="checkbox"] { accent-color: var(--action-teal); width: 18px; height: 18px; }
+
+/* ── scroll ───────────────────────────────────────────────────────────── */
+.scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--separator) transparent; }
+
+/* Robot state: a dot AND a word, never colour alone. */
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1.5px solid var(--outline); }
+.dot.active { background: var(--action-primary); }
+.dot.idle { background: var(--action-teal); }
+.dot.offline { background: var(--robot-offline); }
+.dot.training { background: var(--action-lavender); }
