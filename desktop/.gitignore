@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/bench/
+src/theme/palette.css
+src-tauri/target/
+src-tauri/gen/
