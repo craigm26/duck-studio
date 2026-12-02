@@ -28,9 +28,23 @@ final class TalkToDuckSession: ObservableObject {
     @Published var allowed: TalkToDuck.Allowed {
         didSet { if let data = try? JSONEncoder().encode(allowed) { UserDefaults.standard.set(data, forKey: TalkToDuck.allowedKey) } }
     }
+    /// How often the duck reacts to a sentence that is not an ask (`DuckReacts.Level`).
+    @Published var reactLevel: DuckReacts.Level {
+        didSet { UserDefaults.standard.set(reactLevel.rawValue, forKey: DuckReacts.levelKey) }
+    }
+    /// The practice duck's pose for its last reaction, drawn on the card. Nil on a real duck.
+    @Published private(set) var reactionPose: DuckPose?
 
-    private let caller: DuckCaller
+    /// Nil is the practice duck: nothing is sent anywhere, and reactions are poses on the picture.
+    private let caller: DuckCaller?
+    var isPractice: Bool { caller == nil }
     private var skills: [String] = []
+    private var skillList: [DuckReacts.Skill] = []
+    private var savedPoses: [DuckPose] = []
+    /// Every decision that ran this run, newest last, so a reaction can skip before a repeat
+    /// would make the gate cut the run.
+    private var ran: [DuckDecision] = []
+    private var pendingReaction: (said: String, heardBy: PlannerInfo, pick: DuckReacts.Pick, act: DuckReacts.Act)?
     private var gate = DuckEnvelopeGate()
     private var started = Date()
     private var exploreGone = false
@@ -42,8 +56,11 @@ final class TalkToDuckSession: ObservableObject {
     private static let logFile = "house-log.ndjson"
     private static let keys = KeychainSigningKeyStore(service: "com.duckstudio.house-log", account: "ed25519")
 
-    init(caller: DuckCaller) {
+    init(caller: DuckCaller?, poses: [DuckPose] = []) {
         self.caller = caller
+        self.savedPoses = poses
+        reactLevel = UserDefaults.standard.string(forKey: DuckReacts.levelKey).flatMap(DuckReacts.Level.init(rawValue:))
+            ?? DuckReacts.defaultLevel
         if let raw = UserDefaults.standard.data(forKey: TalkToDuck.allowedKey),
            let saved = try? JSONDecoder().decode(TalkToDuck.Allowed.self, from: raw) {
             allowed = saved
@@ -54,7 +71,13 @@ final class TalkToDuckSession: ObservableObject {
         loadLog()
     }
 
-    private var sounds: [String] { TalkToDuck.soundNames }
+    private var sounds: [String] { isPractice ? [] : TalkToDuck.soundNames }
+
+    private var reactRules: PlannerInfo {
+        PlannerInfo(id: DuckReacts.rulesProvider, modelVersion: DuckReacts.rulesVersion,
+                    label: "Read word for word, on this phone", runsOn: .thisPhone, key: .none,
+                    decisionDeadline: .seconds(1))
+    }
 
     private var phrase: PlannerInfo {
         PlannerInfo(id: TalkToDuck.phraseProvider, modelVersion: TalkToDuck.phraseVersion,
@@ -64,15 +87,21 @@ final class TalkToDuckSession: ObservableObject {
 
     /// Ask the duck what it can do, then open a fresh run.
     func start() async {
-        if let raw = try? await caller.call("robot.skills", params: nil, timeout: nil) {
+        if let caller, let raw = try? await caller.call("robot.skills", params: nil, timeout: nil) {
             skills = TalkToDuck.skillNames(fromSkillsAnswer: raw)
+            skillList = DuckReacts.skills(fromSkillsAnswer: raw)
         }
         newRun()
     }
 
     func newRun() {
-        gate.bind(TalkToDuck.binding(providerId: OnDeviceDecision.providerId, modelVersion: TalkToDuck.phraseVersion,
-                                     skills: skills, sounds: sounds))
+        if isPractice {
+            gate.bind(DuckReacts.practiceBinding(providerId: OnDeviceDecision.providerId, modelVersion: DuckReacts.rulesVersion))
+        } else {
+            gate.bind(TalkToDuck.binding(providerId: OnDeviceDecision.providerId, modelVersion: TalkToDuck.phraseVersion,
+                                         skills: skills, sounds: sounds))
+        }
+        ran = []
         started = Date()
         exploreGone = false
         phase = .idle
@@ -86,23 +115,144 @@ final class TalkToDuckSession: ObservableObject {
         let said = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !said.isEmpty, phase != .thinking, phase != .over else { return }
         phase = .thinking
-        let heard: (TalkToDuck.Ask, PlannerInfo)
-        do {
-            if let ask = TalkToDuck.match(said, skills: skills, sounds: sounds) {
-                heard = (ask, phrase)
-            } else {
-                heard = try await model(said)
+        // An ask read exactly comes first, as before. On the practice duck it is refused in words.
+        if let ask = TalkToDuck.match(said, skills: skills, sounds: sounds) ?? (isPractice ? TalkToDuck.match(said, skills: [], sounds: ["quack"]) : nil) {
+            if isPractice {
+                record(said, by: phrase.id, ask: nil, outcome: .refused, rule: nil, answer: DuckReacts.practiceOnly)
+                phase = .said(DuckReacts.practiceOnly)
+                return
             }
-            try TalkToDuck.check(heard.0, allowed: allowed)
+            hear(said, ask, phrase)
+            return
+        }
+        // Then a clear feeling, read word for word: a reaction, with no model.
+        let rules = DuckReacts.pick(said)
+        if let pick = DuckReacts.admits(rules, level: reactLevel), pick.sureness == .sure {
+            react(said, pick); return
+        }
+        // Then the model for an ask (a real duck only), then for a reaction.
+        if !isPractice {
+            do {
+                let heard = try await model(said)
+                hear(said, heard.0, heard.1)
+                return
+            } catch let refusal as TalkToDuck.Refusal where refusal != .didNotUnderstand {
+                record(said, by: phrase.id, ask: nil, outcome: .refused, rule: nil, answer: refusal.words)
+                phase = .said(refusal.words)
+                return
+            } catch {}
+        }
+        var pick = rules
+        if DuckReacts.shouldAskModel(level: reactLevel, rules: rules) {
+            pick = DuckReacts.combine(rules: rules, model: await reactionModel(said))
+        }
+        if let pick = DuckReacts.admits(pick, level: reactLevel) { react(said, pick); return }
+        let words = isPractice ? DuckReacts.practiceOnly : TalkToDuck.Refusal.didNotUnderstand.words
+        record(said, by: phrase.id, ask: nil, outcome: .refused, rule: nil, answer: words)
+        phase = .said(words)
+    }
+
+    private func hear(_ said: String, _ ask: TalkToDuck.Ask, _ by: PlannerInfo) {
+        do {
+            try TalkToDuck.check(ask, allowed: allowed)
         } catch let refusal as TalkToDuck.Refusal {
-            record(said, by: phrase.id, ask: nil, outcome: .refused, rule: nil, answer: refusal.words)
+            record(said, by: by.id, ask: nil, outcome: .refused, rule: nil, answer: refusal.words)
             phase = .said(refusal.words)
             return
         } catch {
             phase = .said(TalkToDuck.Refusal.didNotUnderstand.words)
             return
         }
-        judge(said, heard.1, heard.0)
+        judge(said, by, ask)
+    }
+
+    private func reactionModel(_ said: String) async -> DuckReacts.Pick? {
+#if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *), case .available = SystemLanguageModel.default.availability {
+            let session = LanguageModelSession(instructions: DuckReacts.instructions)
+            guard let out = try? await session.respond(to: said, generating: ReactChoice.self).content else { return nil }
+            return DuckReacts.read(reaction: out.reaction, sureness: out.sureness, by: OnDeviceDecision.providerId)
+        }
+#endif
+        return nil
+    }
+
+    // MARK: - a reaction
+
+    /// A reaction goes through the same gate, switches and log as an ask. It never ends the run
+    /// by repeating itself: it skips first.
+    private func react(_ said: String, _ pick: DuckReacts.Pick) {
+        let act = isPractice
+            ? DuckReacts.act(pick.reaction, onPracticeDuck: savedPoses, allowed: allowed)
+            : DuckReacts.act(pick.reaction, onRealDuck: skillList, allowed: allowed)
+        let by = pick.by == DuckReacts.rulesProvider ? reactRules
+            : PlannerInfo.appleOnDevice(system: ProcessInfo.processInfo.operatingSystemVersionString)
+        guard let act else {
+            recordReaction(said, by: by.id, pick: pick, act: nil, outcome: .refused, rule: nil)
+            phase = .said(DuckReacts.held)
+            return
+        }
+        let decision = DuckReacts.decision(act, for: pick.reaction)
+        if DuckReacts.wouldRepeat(decision, after: ran, limit: gate.limits.maxIdenticalInARow) {
+            recordReaction(said, by: by.id, pick: pick, act: act, outcome: .held, rule: "repeat")
+            phase = .said(DuckReacts.repeated)
+            return
+        }
+        let decided = Decided(decision: decision, why: said, confidence: pick.sureness.confidence, provider: by, latency: .zero)
+        do {
+            var check = try gate.check(decided, at: t)
+            if check.verdict == .held, check.rule == .confirm {
+                guard DuckReacts.runsWithoutTap(check.confirmations) else {
+                    pendingReaction = (said, by, pick, act)
+                    phase = .preview(line: DuckReacts.preview(pick, act), needsTap: true)
+                    return
+                }
+                check = try gate.confirm(decided, at: t)
+            }
+            settle(check, said: said, by: by, pick: pick, act: act)
+        } catch {
+            phase = .said(DuckReacts.held)
+        }
+    }
+
+    private func settle(_ check: DuckEnvelopeGate.DecisionCheck, said: String, by: PlannerInfo,
+                        pick: DuckReacts.Pick, act: DuckReacts.Act) {
+        switch check.verdict {
+        case .pass, .clamped:
+            Task { await runReaction(said, by: by, pick: pick, act: act, decision: check.decision) }
+        case .held:
+            recordReaction(said, by: by.id, pick: pick, act: act, outcome: .held, rule: check.rule?.rawValue)
+            phase = .said(DuckReacts.held)
+        case .cut, .invalid, .slowed:
+            recordReaction(said, by: by.id, pick: pick, act: act, outcome: .cut, rule: check.rule?.rawValue)
+            phase = .over
+        }
+    }
+
+    private func runReaction(_ said: String, by: PlannerInfo, pick: DuckReacts.Pick, act: DuckReacts.Act,
+                             decision: DuckDecision) async {
+        ran.append(decision)
+        let line = DuckReacts.line(pick, act)
+        if case .pose(let pose) = act {
+            reactionPose = pose
+            recordReaction(said, by: by.id, pick: pick, act: act, outcome: .ran, rule: nil)
+            phase = .said(line)
+            return
+        }
+        guard let caller, let ask = act.ask else { return }
+        phase = .running(DuckReacts.preview(pick, act))
+        let call = TalkToDuck.call(ask)
+        do {
+            let answer = try await caller.call(call.method, params: call.params, timeout: nil)
+            recordReaction(said, by: by.id, pick: pick, act: act, outcome: .ran, rule: nil,
+                           answer: String(decoding: answer.prefix(300), as: UTF8.self))
+            // The robot may still say not now; its own words win over ours.
+            let result = TalkToDuck.result(ask, answer: answer)
+            phase = .said(result.hasPrefix("Your duck said not now") ? result : line)
+        } catch {
+            recordReaction(said, by: by.id, pick: pick, act: act, outcome: .failed, rule: nil, answer: "\(error)")
+            phase = .said((error as? NearbyDuck.CallError)?.message ?? "Your duck didn't answer.")
+        }
     }
 
     private func model(_ said: String) async throws -> (TalkToDuck.Ask, PlannerInfo) {
@@ -161,6 +311,14 @@ final class TalkToDuckSession: ObservableObject {
 
     func go() async {
         countdown?.cancel()
+        if let r = pendingReaction, case .preview = phase {
+            pendingReaction = nil
+            let decided = Decided(decision: DuckReacts.decision(r.act, for: r.pick.reaction), why: r.said,
+                                  confidence: r.pick.sureness.confidence, provider: r.heardBy, latency: .zero)
+            guard let check = try? gate.confirm(decided, at: t) else { phase = .said(DuckReacts.held); return }
+            settle(check, said: r.said, by: r.heardBy, pick: r.pick, act: r.act)
+            return
+        }
         guard let p = pending, case .preview = phase else { return }
         if let decision = TalkToDuck.decision(p.ask) {
             let check = try? gate.confirm(Decided(decision: decision, why: p.said, provider: p.heardBy, latency: .zero), at: t)
@@ -176,7 +334,11 @@ final class TalkToDuckSession: ObservableObject {
     func cancel() {
         countdown?.cancel()
         if let p = pending { record(p.said, by: p.heardBy.id, ask: p.ask, outcome: .cancelled, rule: nil, answer: nil) }
+        if let r = pendingReaction {
+            recordReaction(r.said, by: r.heardBy.id, pick: r.pick, act: r.act, outcome: .cancelled, rule: nil)
+        }
         pending = nil
+        pendingReaction = nil
         phase = .idle
     }
 
@@ -185,9 +347,11 @@ final class TalkToDuckSession: ObservableObject {
         pending = nil
         phase = .running(TalkToDuck.preview(p.ask))
         let call = TalkToDuck.call(p.ask)
+        guard let caller else { phase = .said(DuckReacts.practiceOnly); return }
         do {
             let answer = try await caller.call(call.method, params: call.params, timeout: nil)
             if case .explore(true) = p.ask { exploreGone = true }
+            if let d = TalkToDuck.decision(p.ask) { ran.append(d) }
             let line = TalkToDuck.result(p.ask, answer: answer)
             record(p.said, by: p.heardBy.id, ask: p.ask, outcome: .ran, rule: nil,
                    answer: String(decoding: answer.prefix(300), as: UTF8.self))
@@ -216,9 +380,20 @@ final class TalkToDuckSession: ObservableObject {
 
     private func record(_ said: String, by: String, ask: TalkToDuck.Ask?, outcome: TalkToDuck.Outcome,
                         rule: String?, answer: String?) {
+        write(HouseLog.Entry(at: Date(), said: said, heardBy: by, ask: ask?.kindWord ?? "none",
+                             name: ask?.name, verdict: outcome.rawValue, rule: rule, answer: answer))
+    }
+
+    /// A reaction's line in the log: ask "react", the reaction's name, and what the duck did.
+    private func recordReaction(_ said: String, by: String, pick: DuckReacts.Pick, act: DuckReacts.Act?,
+                                outcome: TalkToDuck.Outcome, rule: String?, answer: String? = nil) {
+        let did = [act?.logWord, pick.sureness.rawValue, answer].compactMap { $0 }.joined(separator: " ")
+        write(HouseLog.Entry(at: Date(), said: said, heardBy: by, ask: "react", name: pick.reaction.rawValue,
+                             verdict: outcome.rawValue, rule: rule, answer: did))
+    }
+
+    private func write(_ entry: HouseLog.Entry) {
         guard let key else { return }
-        let entry = HouseLog.Entry(at: Date(), said: said, heardBy: by, ask: ask?.kindWord ?? "none",
-                                   name: ask?.name, verdict: outcome.rawValue, rule: rule, answer: answer)
         guard let signed = try? log.append(entry, key: key) else { return }
         if let line = HouseLog.diaryLine(signed) { diary = Array((diary + [line]).suffix(20)) }
         if let url = logURL { try? log.ndjson().write(to: url, options: .atomic) }
@@ -247,6 +422,16 @@ final class TalkToDuckSession: ObservableObject {
         @Guide(description: "For move or sound: the name from the instructions. Otherwise none.", .anyOf(DuckDecider.nameWords))
         var name: String
     }
+
+    @available(iOS 26.0, macOS 26.0, *)
+    @Generable
+    struct ReactChoice {
+        // ENFORCED AT DECODE, AND READ AGAIN BY THE KIT: a name from the closed list, or none.
+        @Guide(description: "Exactly one reaction from the instructions, or none.", .anyOf(DuckReacts.reactionWords))
+        var reaction: String
+        @Guide(description: "sure or unsure.", .anyOf(DuckReacts.surenessWords))
+        var sureness: String
+    }
 #endif
 }
 
@@ -256,10 +441,14 @@ struct TalkToDuckCard: View {
     @State private var text = ""
     @State private var showSwitches = false
     @State private var exported: URL?
+    @State private var orbit = OrbitState()
+
+    private var examples: [String] { session.isPractice ? DuckReacts.practiceExamples : TalkToDuck.examples }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(TalkToDuck.title, systemImage: "bubble.left.and.text.bubble.right")
+            Label(session.isPractice ? DuckReacts.practiceTitle : TalkToDuck.title,
+                  systemImage: "bubble.left.and.text.bubble.right")
                 .font(.title3.bold()).foregroundStyle(Theme.textPrimary)
             HStack {
                 TextField(TalkToDuck.field, text: $text)
@@ -278,7 +467,7 @@ struct TalkToDuckCard: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
-                    ForEach(TalkToDuck.examples, id: \.self) { example in
+                    ForEach(examples, id: \.self) { example in
                         Button(example) { text = example; send() }
                             .font(.callout.bold())
                             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -287,6 +476,14 @@ struct TalkToDuckCard: View {
                             .buttonStyle(.plain)
                     }
                 }
+            }
+            if let pose = session.reactionPose {
+                // The practice duck's reaction, on the picture. The line under it says what and why.
+                DuckStage(pose: StagePose(jointAngles: pose.angles, root: StagePose.home.root),
+                          environment: .bareFloor, orbit: $orbit)
+                    .frame(height: CGFloat(DuckReacts.pictureHeight))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel(pose.about.isEmpty ? pose.name : pose.about)
             }
             phaseView
             if !session.diary.isEmpty {
@@ -300,6 +497,10 @@ struct TalkToDuckCard: View {
                     Toggle("Exploring", isOn: $session.allowed.explore)
                     Toggle("Moves", isOn: $session.allowed.moves)
                     Toggle("Sounds", isOn: $session.allowed.sounds)
+                    Picker(DuckReacts.levelTitle, selection: $session.reactLevel) {
+                        ForEach(DuckReacts.Level.allCases, id: \.self) { Text($0.words).tag($0) }
+                    }
+                    Text(DuckReacts.levelSaid).font(.caption).foregroundStyle(Theme.textSecondary)
                     Text("Everything here stays on this phone. Each step is written to a signed log that only this phone holds.")
                         .font(.caption).foregroundStyle(Theme.textSecondary)
                     Button("Export the log") { exported = try? session.exportLog() }.font(.footnote)

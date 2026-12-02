@@ -385,6 +385,9 @@ public struct HouseLog: Sendable {
         case "stop_exploring": return "Stopped exploring."
         case "move": return "Did \(name)."
         case "sound": return name == "quack" ? "Quacked." : "Made a \(name) sound."
+        case "react":
+            if case .string(let n)? = f["name"] { return DuckReacts.diaryLine(n) }
+            return nil
         default: return nil
         }
     }

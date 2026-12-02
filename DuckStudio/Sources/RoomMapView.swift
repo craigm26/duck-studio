@@ -76,7 +76,10 @@ private struct NearbyRoomView: View {
                     if let talk = holder.talk { TalkToDuckCard(session: talk) }
                 }
             } else {
-                stageCard
+                VStack(spacing: 18) {
+                    stageCard
+                    PracticeTalkCard()
+                }
             }
         }
         .onAppear { radio.start() }
@@ -87,6 +90,20 @@ private struct NearbyRoomView: View {
             holder.store = store
             holder.talk = TalkToDuckSession(caller: radio)
             Task { await store.attach(radio) }
+        }
+    }
+
+    /// The practice duck, while no duck is connected: the same card, reactions only, on the picture.
+    private struct PracticeTalkCard: View {
+        @State private var session: TalkToDuckSession?
+
+        var body: some View {
+            if let session {
+                TalkToDuckCard(session: session)
+            } else {
+                Button(DuckReacts.practiceOpen) { session = TalkToDuckSession(caller: nil, poses: PoseStore().poses) }
+                    .font(.callout).buttonStyle(.bordered)
+            }
         }
     }
 
