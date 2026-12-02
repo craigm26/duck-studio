@@ -200,14 +200,13 @@ final class TalkToDuckSession: ObservableObject {
         }
         let decided = Decided(decision: decision, why: said, confidence: pick.sureness.confidence, provider: by, latency: .zero)
         do {
-            var check = try gate.check(decided, at: t)
+            let check = try gate.check(decided, at: t)
             if check.verdict == .held, check.rule == .confirm {
-                guard DuckReacts.runsWithoutTap(check.confirmations) else {
-                    pendingReaction = (said, by, pick, act)
-                    phase = .preview(line: DuckReacts.preview(pick, act), needsTap: true)
-                    return
-                }
-                check = try gate.confirm(decided, at: t)
+                // Tell's countdown, like every Tell step: Not now stays on screen, and anything
+                // new or unsure waits for Go.
+                pendingReaction = (said, by, pick, act)
+                countDown(DuckReacts.preview(pick, act), needsTap: DuckReacts.needsTap(check.confirmations))
+                return
             }
             settle(check, said: said, by: by, pick: pick, act: act)
         } catch {
@@ -299,7 +298,12 @@ final class TalkToDuckSession: ObservableObject {
     }
 
     private func show(_ ask: TalkToDuck.Ask, needsTap: Bool) {
-        phase = .preview(line: TalkToDuck.preview(ask), needsTap: needsTap)
+        countDown(TalkToDuck.preview(ask), needsTap: needsTap)
+    }
+
+    /// The Go card: a countdown that goes by itself, or a wait for Go.
+    private func countDown(_ line: String, needsTap: Bool) {
+        phase = .preview(line: line, needsTap: needsTap)
         countdown?.cancel()
         guard !needsTap else { return }
         countdown = Task { [weak self] in

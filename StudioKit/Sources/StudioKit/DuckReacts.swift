@@ -19,7 +19,7 @@ import DuckKit
 ///
 /// THE SAME GATE AND THE SAME SWITCHES. A reaction is a `DuckDecision` checked by the run's
 /// `DuckEnvelopeGate` exactly as a Tell step is: run limits, allowlist, skills per minute,
-/// three in a row, and a Go for anything new or unsure. The grown-ups' Moves and Sounds switches
+/// three in a row, Tell's countdown before every reaction, and a Go for anything new or unsure. The grown-ups' Moves and Sounds switches
 /// apply. Every reaction is written to `HouseLog` and shown in one plain line.
 public enum DuckReacts {
 
@@ -335,11 +335,12 @@ public enum DuckReacts {
                                                            skills: Reaction.allCases.map(poseDecisionName)))
     }
 
-    /// What to do with a gate check that held for confirmation. Tell's countdown alone: run
-    /// now, because the reaction answers a sentence the person just said and its line is on
-    /// screen as it happens. Anything else (new, unsure): wait for a Go, as every Tell step does.
-    public static func runsWithoutTap(_ reasons: [DuckEnvelopeGate.ConfirmReason]) -> Bool {
-        reasons.allSatisfy { $0 == .tellCountdown }
+    /// Whether a reaction the gate held for confirmation waits for a tap. The same rule as every
+    /// Tell step (`TalkToDuck.needsTap`): Tell's countdown alone goes by itself after
+    /// `TellGoCard.countdownSeconds`, with Not now on screen the whole time; anything new or
+    /// unsure waits for Go. A reaction never runs without its countdown.
+    public static func needsTap(_ reasons: [DuckEnvelopeGate.ConfirmReason]) -> Bool {
+        TalkToDuck.needsTap(reasons)
     }
 
     /// Whether this reaction would be the same decision as the last `limit - 1` the run sent.

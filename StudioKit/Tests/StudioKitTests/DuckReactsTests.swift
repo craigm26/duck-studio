@@ -131,7 +131,7 @@ final class DuckReactsTests: XCTestCase {
                 provider: .appleOnDevice(system: "test"), latency: .zero)
     }
 
-    func testAFirstReactionWaitsForGoThenRunsOnTellsCountdownAlone() throws {
+    func testAFirstReactionWaitsForGoThenGoesThroughTellsCountdown() throws {
         var gate = DuckEnvelopeGate()
         gate.bind(TalkToDuck.binding(providerId: OnDeviceDecision.providerId, modelVersion: "test",
                                      skills: ["yes"], sounds: TalkToDuck.soundNames))
@@ -139,11 +139,14 @@ final class DuckReactsTests: XCTestCase {
         let d = DuckReacts.decision(.sound("quack"), for: .happy)
         let first = try gate.check(decided(d, sure), at: 1)
         XCTAssertEqual(first.verdict, .held)
-        XCTAssertFalse(DuckReacts.runsWithoutTap(first.confirmations), "a new kind waits for a Go")
+        XCTAssertTrue(DuckReacts.needsTap(first.confirmations), "a new kind waits for a Go")
         XCTAssertEqual(try gate.confirm(decided(d, sure), at: 2).verdict, .pass)
         let second = try gate.check(decided(d, sure), at: 10)
         XCTAssertEqual(second.confirmations, [.tellCountdown])
-        XCTAssertTrue(DuckReacts.runsWithoutTap(second.confirmations))
+        XCTAssertEqual(second.verdict, .held, "every reaction is held for Tell's countdown, never run at once")
+        XCTAssertEqual(second.rule, .confirm)
+        XCTAssertFalse(DuckReacts.needsTap(second.confirmations), "the countdown goes by itself, as for any Tell step")
+        XCTAssertEqual(DuckReacts.needsTap(second.confirmations), TalkToDuck.needsTap(second.confirmations))
     }
 
     func testAnUnsureReactionAlwaysWaitsForGo() throws {
@@ -155,7 +158,7 @@ final class DuckReactsTests: XCTestCase {
         _ = try gate.confirm(decided(d, unsure), at: 1)
         let again = try gate.check(decided(d, unsure), at: 10)
         XCTAssertTrue(again.confirmations.contains(.lowConfidence))
-        XCTAssertFalse(DuckReacts.runsWithoutTap(again.confirmations))
+        XCTAssertTrue(DuckReacts.needsTap(again.confirmations))
     }
 
     func testReactionMovesCountAgainstSkillsPerMinuteAndTheAllowlist() throws {
