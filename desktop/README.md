@@ -43,6 +43,12 @@ Linux needs `sudo apt install libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appi
 to build. Windows needs WebView2 (already on Windows 11) and the Rust MSVC toolchain.
 Builds are local; there is no GitHub Actions workflow.
 
+The Windows installer can be cross-compiled on Linux (done on the Pi 5 for 0.1.0):
+`sudo apt install clang lld llvm nsis`, `cargo install cargo-xwin`, a `clang-cl`
+on PATH (Debian ships `clang-cl-19`; symlink it), then
+`npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc`. The result
+is unsigned, so SmartScreen warns until there is a code-signing certificate.
+
 ## The pinned duck
 
 `scripts/vendor_bench.mjs` copies the practice duck (MuJoCo wasm, scenes,
