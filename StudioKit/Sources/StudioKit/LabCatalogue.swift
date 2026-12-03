@@ -133,8 +133,10 @@ public enum LabCatalogue {
               status: .here),
         .init(id: "ghost", name: "Ghost duck", symbol: "figure.walk.motion",
               blurb: "A life-size duck at 1:1, replaying a gait recorded from the trained "
-                   + "policy — and the seven games that hang off it: golf, fetch, follow me, "
-                   + "the bow bridge, the trick run, the slalom and the flamingo hold. "
+                   + "policy — and the games that hang off it: golf, fetch, follow me, "
+                   + "the bow bridge, the trick run, the slalom, the flamingo hold, and Play "
+                   + "(send it to a spot, plan then Go, a safe area, a laser, a ball, a race "
+                   + "track, posing and reacting to what you say). "
                    + "Kinematics, not a simulation of a robot.",
               status: .here),
         .init(id: "soccer", name: "Duck soccer", symbol: "soccerball",

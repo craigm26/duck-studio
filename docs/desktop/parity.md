@@ -8,6 +8,7 @@ desktop has no way to do it (no camera stage, no Apple model).
 | Play: stick, face buttons, Stop disc, Reset | Yes | Keyboard and gamepad as well |
 | Play: skates | Yes | |
 | Play: Tell / Auto modes | Later | |
+| Play modes (Ghost duck, Play): send to a spot, plan then Go, pose with your hands, safe area, laser pointer, ball, talk to the duck, race track, captions | Yes | duckbench's own `playmodes.js`, `play.mjs`, `approach.js`, `reacts.mjs`, pinned in `bench.lock.json`; click the floor in the picture. On the real MuJoCo duck, not the iPhone's kinematic one. Speech only where the browser has recognition and the page may use the microphone (the web build's `Permissions-Policy` blocks it); otherwise the text box and examples. Real-duck send shown disabled. Headset (WebXR) control not in the desktop app |
 | Play: scene picker, stage camera | Later | Mouse-wheel zoom only |
 | Duck sheet: add your duck, real duck link | Later | Rust side, LAN WebSocket to robotd |
 | Moves: robot skills | Yes | Same policies, same keys as the browser sim |

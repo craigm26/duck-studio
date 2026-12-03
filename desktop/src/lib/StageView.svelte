@@ -3,10 +3,11 @@
   import Icon from './Icon.svelte';
   import PlayControls from './PlayControls.svelte';
   import PoseHandles from './PoseHandles.svelte';
+  import PlayModes from './PlayModes.svelte';
   import { app, bootStage, getStage, stopDuck, say } from './app.svelte';
 
-  let canvas: HTMLCanvasElement;
-  onMount(() => { bootStage(canvas); });
+  let canvas = $state<HTMLCanvasElement>();
+  onMount(() => { if (canvas) bootStage(canvas); });
 
   const doing = $derived.by(() => {
     const s = app.status;
@@ -66,6 +67,7 @@
   {/if}
 
   {#if app.tab === 'play' && !app.posing}<PlayControls />{/if}
+  {#if app.tab === 'play' && !app.posing && canvas}<PlayModes {canvas} />{/if}
 
   {#if app.toast}
     <div class="toast" role="status">{app.toast}</div>
