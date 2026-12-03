@@ -36,6 +36,10 @@ const FILES = [
   'ball_kick_left.onnx', 'ball_kick_right.onnx', 'alpha_ground_pick.onnx', 'roulade.onnx',
   'intent-stepup.json', 'intent-backroll.json', 'intent-lever.json', 'intent-wallflip.json',
   'intent-riser.json', 'intent-climb.json',
+  // The play modes (duckbench docs/xr-control.md): the rules, the approach
+  // controller, the reactions port, the headset input rules they share, and
+  // the wiring itself. render.js imports play.mjs for floor picking.
+  'play.mjs', 'approach.js', 'reacts.mjs', 'xrinput.mjs', 'playmodes.js',
 ];
 
 const sha = buf => createHash('sha256').update(buf).digest('hex');

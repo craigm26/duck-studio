@@ -140,6 +140,10 @@ FILES=(
   DuckPackBoardView.swift
   DuckPackEditorView.swift
   DuckPacksStore.swift
+  # Play: the browser duck's play modes on the Lab's practice duck. Added with the file,
+  # contributing nothing to the allow-list: every sentence is in PlayWords, PlayMode or
+  # PlaySession, where PlayTests reads it.
+  PlayView.swift
   )
 
 if [ ! -d "$SRC" ]; then

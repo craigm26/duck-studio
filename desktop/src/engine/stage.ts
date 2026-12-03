@@ -42,6 +42,17 @@ export interface Keyframe { t: number; pose: number[] }
 
 export interface StageColours { bg: [number, number, number]; grid: [number, number, number] }
 
+/** A drive command in the runtime's own units: m/s forward, rad/s of yaw. */
+export interface DriveCmd { vx: number; vyaw: number }
+export interface GotoState { state: 'idle' | 'running' | 'failed'; note: string }
+/** What the play modes draw over a frame: floor marks and a see-through duck. */
+export interface Overlay { marks: unknown[] | null; ghost: unknown | null }
+
+// The arrival tolerance duckbench's sequences use for a walk to a pose
+// (site/intent-specs.js TOL). Not vendored: that file carries the staging rules
+// for the climbing moves, which this app does not run.
+const GOTO_TOL = { pos: 0.030, yaw: 0.14 };
+
 const DECIMATION = 4;
 
 const TRACK_MOVES: Move[] = [
@@ -77,6 +88,20 @@ export class Stage {
   private driveSpeed = { fwd: 0.25, back: -0.2, ang: 1 };
   private jointIdCache: number[] | null = null;
   private raf = 0; private acc = 0; private last = 0; private stepping = false;
+  // The play modes (duckbench site/playmodes.js) drive through these. A walk to
+  // a spot outranks a play drive (the laser), which outranks the person's
+  // stick; the safe area, `gate`, has the last word over all of them, the same
+  // order duckbench's sim.js reads its controls in.
+  private planApproach: any = null;
+  private gotoPlan: any = null;
+  private gotoInfo: GotoState = { state: 'idle', note: '' };
+  private playCmd: DriveCmd | null = null;
+  private effective: DriveCmd = { vx: 0, vyaw: 0 };
+  private ballCache: { model: any; at: { q: number; v: number; r: number } | null } | null = null;
+  /** The safe area, applied to the final drive command every control tick. */
+  gate: ((c: DriveCmd) => DriveCmd) | null = null;
+  /** Called once per drawn frame for the play modes' marks and ghost. */
+  overlay: ((now: number) => Overlay) | null = null;
   private note = 'Loading the physics…';
   private failed = false;
   private listeners = new Set<(s: StageStatus) => void>();
@@ -109,7 +134,7 @@ export class Stage {
 
   private async start() {
     try {
-      const [{ default: loadMuJoCo }, ort, loop, render, stairs, intents, intentMjs] = await Promise.all([
+      const [{ default: loadMuJoCo }, ort, loop, render, stairs, intents, intentMjs, approach] = await Promise.all([
         this.importBench('vendor/mujoco.js'),
         this.importBench('vendor/ort/ort.wasm.min.mjs'),
         this.importBench('duckloop.mjs'),
@@ -117,7 +142,9 @@ export class Stage {
         this.importBench('stairs.js'),
         this.importBench('intents.js'),
         this.importBench('intent.mjs'),
+        this.importBench('approach.js'),
       ]);
+      this.planApproach = approach.planApproach;
       this.poseAt = intentMjs.poseAt;
       this.ort = ort;
       // onnxruntime resolves wasmPaths against ITS OWN module URL; absolute or nothing.
@@ -249,6 +276,7 @@ export class Stage {
   /** Stop: zero the command and drop any move. The duck settles under its policy. */
   stop() {
     this.cmd = { vx: 0, vy: 0, vyaw: 0 };
+    this.stopGoto(); this.playCmd = null;
     this.skill = null; this.intent = null; this.mode = null;
     this.note = '';
     this.emit();
@@ -264,6 +292,10 @@ export class Stage {
     mj.mj_forward(model, data);
     this.lastAction = new Array(14).fill(0); this.ticks = 0;
     this.skill = null; this.intent = null; this.mode = null; this.lockUntil = 0;
+    // A walk in progress cannot survive the duck being put back at the start;
+    // it ends as a failure with the reason, so the play modes caption it.
+    if (this.gotoInfo.state === 'running') this.gotoInfo = { state: 'failed', note: 'the duck was put back at the start' };
+    this.gotoPlan = null; this.playCmd = null; this.effective = { vx: 0, vyaw: 0 };
     this.emit();
   }
 
@@ -357,6 +389,78 @@ export class Stage {
       out.push({ g, name: m.geom(g).name, type: m.geom_type[g], rgba: Array.from(m.geom_rgba.slice(g * 4, g * 4 + 4) as Float32Array) });
     }
     return out;
+  }
+
+  // ── what the play modes need (the `host` of duckbench site/playmodes.js) ──
+
+  pose() {
+    const d = this.data, f = this.DUCK?.freeQpos ?? 0;
+    if (!d) return { x: 0, y: 0, yaw: 0 };
+    const [w, x, y, z] = [d.qpos[f+3], d.qpos[f+4], d.qpos[f+5], d.qpos[f+6]];
+    return { x: d.qpos[f], y: d.qpos[f+1], yaw: Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) };
+  }
+  quat(): number[] { const d = this.data, f = this.DUCK.freeQpos; return [d.qpos[f+3], d.qpos[f+4], d.qpos[f+5], d.qpos[f+6]]; }
+  height(): number { return this.data ? this.data.qpos[this.DUCK.freeQpos + 2] : 0; }
+  /** The command the duck is actually walking on, after every override and the gate. */
+  driveCommand(): DriveCmd { return { ...this.effective }; }
+  speed() { return { ...this.driveSpeed }; }
+  /** The move or motion in progress, in words, or null. */
+  doing(): string | null {
+    if (this.intent) return this.intent.id === 'studio' ? 'a Studio motion' : (this.moves().find(m => m.id === this.intent.id)?.label ?? this.intent.id);
+    if (this.skill) return this.skill.intent.label ?? this.skill.intent.id;
+    return null;
+  }
+  mjModel() { return this.model; }
+  mjData() { return this.data; }
+  duck() { return this.DUCK; }
+  newData() { return new this.mj.MjData(this.model); }
+  forward(d: any) { this.mj.mj_forward(this.model, d); }
+
+  /** Walk to a floor pose with duckbench's approach controller. */
+  goto(x: number, y: number, yaw: number, tol: { pos: number; yaw: number } = GOTO_TOL) {
+    if (!this.planApproach || !this.ready) return false;
+    this.gotoPlan = this.planApproach({ x, y, yaw }, tol, this.driveSpeed, tol.yaw >= Math.PI ? { direct: true } : {});
+    this.gotoInfo = { state: 'running', note: '' };
+    return true;
+  }
+  stopGoto() { if (this.gotoInfo.state === 'running') this.gotoInfo = { state: 'idle', note: '' }; this.gotoPlan = null; }
+  gotoState(): GotoState { return { ...this.gotoInfo }; }
+  /** A drive from a play mode (the laser pointer), or null to hand back. */
+  setDrive(c: DriveCmd | null) { this.playCmd = c ? { ...c } : null; }
+
+  private ball() {
+    const m = this.model;
+    if (!m) return null;
+    if (this.ballCache?.model === m) return this.ballCache!.at;
+    let at: { q: number; v: number; r: number } | null = null;
+    for (let j = 0; j < m.njnt; j++) {
+      if (m.jnt(j).name !== 'ball_free') continue;
+      const body = m.jnt_bodyid[j];
+      let r = 0.03;
+      for (let g = 0; g < m.ngeom; g++) if (m.geom_bodyid[g] === body) { r = m.geom_size[g * 3]; break; }
+      at = { q: m.jnt_qposadr[j], v: m.jnt_dofadr[j], r };
+    }
+    this.ballCache = { model: m, at };
+    return at;
+  }
+  /** Put the scene's ball on the floor at (x, y). False when the scene has none. */
+  placeBall(x: number, y: number) {
+    const b = this.ball(), d = this.data;
+    if (!b || !d) return false;
+    d.qpos[b.q] = x; d.qpos[b.q + 1] = y; d.qpos[b.q + 2] = b.r + 0.002;
+    d.qpos[b.q + 3] = 1; d.qpos[b.q + 4] = 0; d.qpos[b.q + 5] = 0; d.qpos[b.q + 6] = 0;
+    for (let i = 0; i < 6; i++) d.qvel[b.v + i] = 0;
+    this.mj.mj_forward(this.model, d);
+    return true;
+  }
+  ballPos(): [number, number] | null {
+    const b = this.ball(), d = this.data;
+    if (!b || !d || d.qpos[b.q + 2] < -0.5) return null;
+    return [d.qpos[b.q], d.qpos[b.q + 1]];
+  }
+  /** Canvas CSS px to a floor point [x, y], from the last frame drawn. */
+  floorAt(px: number, py: number): [number, number] | null {
+    return this.renderer?.floorAt ? this.renderer.floorAt(px, py) : null;
   }
 
   destroy() { cancelAnimationFrame(this.raf); this.listeners.clear(); }
@@ -457,7 +561,17 @@ export class Stage {
       }
       if (elapsed > it.track[it.track.length - 1].t + (it.tail ?? 0.6)) { this.intent = null; changed = true; }
     } else {
-      await this.run(this.session, this.cmd);
+      let c: DriveCmd = { vx: this.cmd.vx, vyaw: this.cmd.vyaw };
+      if (this.gotoPlan) {
+        const r = this.gotoPlan.step(this.pose());
+        this.gotoInfo.note = r.note;
+        if (r.failed) { this.gotoPlan = null; this.gotoInfo = { state: 'failed', note: r.note }; c = { vx: 0, vyaw: 0 }; }
+        else if (r.done) { this.gotoPlan = null; this.gotoInfo = { state: 'idle', note: 'done' }; c = { vx: 0, vyaw: 0 }; }
+        else c = { vx: r.vx, vyaw: r.vyaw };
+      } else if (this.playCmd) c = { ...this.playCmd };
+      if (this.gate) c = this.gate(c);
+      this.effective = c;
+      await this.run(this.session, { vx: c.vx, vy: 0, vyaw: c.vyaw });
       for (let k = 0; k < 14; k++) data.ctrl[k] = HOME[k] + this.lastAction[k];
     }
     for (let s = 0; s < DECIMATION; s++) this.mj.mj_step(this.model, data);
@@ -489,10 +603,13 @@ export class Stage {
   private draw() {
     if (!this.renderer) return;
     const c = this.colours();
+    let o: Overlay | null = null;
+    try { o = this.overlay ? this.overlay(performance.now()) : null; } catch (err) { console.error('play overlay failed', err); }
     this.renderer.render(this.data, {
       bg: c.bg, grid: c.grid, root: this.DUCK.freeQpos, zoom: this.zoom, shiftX: 0,
-      model: this.model, geomTypes: this.GEOM_TYPES,
+      model: this.model, geomTypes: this.GEOM_TYPES, marks: o?.marks ?? null,
     });
+    if (o?.ghost && this.renderer.renderGhost) this.renderer.renderGhost(o.ghost);
   }
 }
 

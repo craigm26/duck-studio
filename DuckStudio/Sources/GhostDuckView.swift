@@ -278,6 +278,15 @@ struct GhostDuckView: View {
                             modeCell("Fetch", symbol: "circle.circle")
                         }
                         .buttonStyle(.plain)
+                        // PLAY: the browser duck's play modes (send to a spot,
+                        // plan then Go, safe area, laser, ball, race, talk, pose
+                        // with your hands), on a stage or your floor.
+                        NavigationLink {
+                            PlayView()
+                        } label: {
+                            modeCell(PlayWords.labCell, symbol: "gamecontroller")
+                        }
+                        .buttonStyle(.plain)
                     }
                     .padding(.horizontal, Theme.spacing(.standard))
                     if let refusal = door.refusal(for: .followMe) {

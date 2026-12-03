@@ -246,8 +246,8 @@ targets:
         # so every type browsed is in NSBonjourServices below.
         # BUILD 92: THE MIC on Tell and Ask the duck. Speech is recognised on the device
         # (`requiresOnDeviceRecognition`), and a device that cannot do that keeps the mic off.
-        NSMicrophoneUsageDescription: "Microduck Studio listens only after you tap the mic on Tell or Ask the duck, so you can tell your duck what to do. Nothing is recorded or sent anywhere."
-        NSSpeechRecognitionUsageDescription: "Microduck Studio turns what you say to your duck into words on this device, so it can run the command. Your voice is not sent to a server."
+        NSMicrophoneUsageDescription: "Microduck Studio listens only after you tap the mic on Tell, Ask the duck or Talk to the duck in Play, so you can tell your duck what to do or see it react. Nothing is recorded or sent anywhere."
+        NSSpeechRecognitionUsageDescription: "Microduck Studio turns what you say to your duck into words on this device, so it can run the command or react to it. Your voice is not sent to a server."
         # Siri hears "Duck Studio" as well as the display name in the App Shortcut phrases.
         INAlternativeAppNames:
           - INAlternativeAppName: Duck Studio

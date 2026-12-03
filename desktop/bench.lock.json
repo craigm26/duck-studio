@@ -1,6 +1,6 @@
 {
   "format": "duck-bench-lock/1",
-  "duckbench": "29d0311e098765dec5b896c613c19c863b8fdba3",
+  "duckbench": "65363289b6af7c52eafbf741b6d83034545b8874",
   "files": {
     "vendor/mujoco.js": "e583772f6b17400becf9d48622245fd06c29e52ec0135df7ba4db31646720c2e",
     "vendor/mujoco.wasm": "ca22a3c3338c13bcfdbf8d9d19ebe698ac9bcab51af7cbab3d9cf57636998ea1",
@@ -8,7 +8,7 @@
     "vendor/ort/ort-wasm-simd-threaded.mjs": "5a15f1fd086b3f6c2baf1f35105b8f502653b567e165cef80028870b39748747",
     "vendor/ort/ort-wasm-simd-threaded.wasm": "ec8580a9d7b9476ceee52e10a7f94124e4dc71a019d666ed6d4726697c109a4d",
     "duckloop.mjs": "5789ee825ed7774e47c8e197a0d06af2a5adf90a6434ace6a55fa97ec918dbf5",
-    "render.js": "bc4bce89adaa2919a20e185b68aaa7346b5711d633476e525cc49a06d237fbf4",
+    "render.js": "4e93da16454852cf6b4f1bbcb4d6eaa8269d23ee81f99e58c472415d099af043",
     "intent.mjs": "c13b93f926c71379c36e01d401eefd3d20e6536e1484d1be22b81114515adca7",
     "intents.js": "e5b290a0eae6df885970f44b8d36d44b80b427bde6744ef2fb36166c0d436434",
     "stairs.js": "d63e65fa30dc91b2b43dc0718451457934d96cd4302d4aaf8eb370c2f135dc56",
@@ -33,6 +33,11 @@
     "intent-lever.json": "266b47bda59ac0b2c8d6a2b3a8a04075e0104621b7657c5551015e2acba65a80",
     "intent-wallflip.json": "692491b3a4ea35eb6936ec96c56e67770e8f3c73bcbf571194351e747094889b",
     "intent-riser.json": "9a028f07f1472abed40ba2714fb4a8c5c9b949bb80d7cfa43c4302bffde29206",
-    "intent-climb.json": "d60d8bd68ec599b45c187479faf05cee986b74c9a9d1d21485131050e16d7757"
+    "intent-climb.json": "d60d8bd68ec599b45c187479faf05cee986b74c9a9d1d21485131050e16d7757",
+    "play.mjs": "639dafaa15563f74b13ab51c5cabbd820aa68fe769ff4301ed31032b0dfdee64",
+    "approach.js": "a5e8ef92321684298a897504ffa98aca273ff7bfb08c9309e5bc52ea9b972495",
+    "reacts.mjs": "0507fc6afc9f3f46c2d9fe64dd6a831381998d5340a86e35c7d7ba1ffb32357b",
+    "xrinput.mjs": "b7a5db5773f020fb77a52d298782992a3c7a475745a646612466b168d0dcd2ab",
+    "playmodes.js": "33549fabb5a2a88ebdc68d08f0630af88fc93a6c789fd6e742513853289e6292"
   }
 }
