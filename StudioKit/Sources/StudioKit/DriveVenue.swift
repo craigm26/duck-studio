@@ -267,9 +267,11 @@ public enum DriveVenue: String, CaseIterable, Identifiable, Sendable {
     /// The one thing a person should know before they open a page that can
     /// drive a robot, and it is the robot's own decision rather than ours.
     public static let consoleHasNoGate =
-        "Anybody on your network who opens that page can drive the robot: the first version of "
-      + "the robot's WebRTC transport has no gate on it, by its own design note. That is a "
-      + "property of your network, not of this app."
+        "On a duck older than daemon 0.19, anybody on your network who opens that page can drive "
+      + "the robot: the first version of the robot's WebRTC transport has no gate on it, by its "
+      + "own design note. That is a property of your network, not of this app. From 0.19 the page "
+      + "is only on the duck itself and this address does not answer; Pollen's duckctl open "
+      + "reaches it from a computer through the duck's secure gateway, with its setup code."
 
     /// WHAT THIS SENTENCE USED TO BE. It listed the four things a bridge would
     /// need and said none of it had been built. Three of the four now exist and

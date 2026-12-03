@@ -911,7 +911,7 @@ public actor SimDuck: DuckPeer {
             switch kind {
             case .webRTC: self = .webRTC
             case .bridge: self = .bridge
-            case .bench, .ble: return nil
+            case .bench, .ble, .lane: return nil
             }
         }
 
@@ -926,8 +926,15 @@ public actor SimDuck: DuckPeer {
             case .webRTC, .bridge: return nil
             case .bench: return benchIsNotALine
             case .ble: return bluetoothIsABondWithSomethingPhysical
+            case .lane: return laneIsARealDucksGateway
             }
         }
+
+        /// The Wi-Fi lane exists only behind a real duck's gateway.
+        public static let laneIsARealDucksGateway =
+            "The Wi-Fi lane is not one of these. It is a real duck's own gateway, opened with that "
+          + "duck's setup code, and Pollen's simulator runs no gateway, so there is nothing for a "
+          + "simulated duck to sit behind."
 
         /// The bench speaks a different wire, and this is the failure that
         /// wire mismatch produces.

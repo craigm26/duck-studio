@@ -323,13 +323,15 @@ final class BenchPeerTests: XCTestCase {
             XCTAssertNotEqual(said, DuckCall.Misuse.outOfReach(call.method, .bench).message)
             sentences.append(said)
         }
-        XCTAssertEqual(sentences.count, 12,
+        XCTAssertEqual(sentences.count, 14,
                        "The bench carries four of the sixteen calls; the other twelve each owe an "
                        + "explanation. The seventh is robot.subscribe: a bench pushes nothing, so "
                        + "there is no stream to turn on, and accepting one would be a promise "
                        + "that states are now arriving unbidden. The last three are robotd's "
                        + "skills and voice, which a bench runs its own way or has none of. "
-                       + "robot.policies (build 92) joins them: a bench has no sitting latch to report.")
+                       + "robot.policies (build 92) joins them: a bench has no sitting latch to report. "
+                       + "robot.mode and robot.autonomous (2026-12) make fourteen: a bench has none of "
+                       + "the duck's own switches.")
     }
 
     // MARK: - the checks it inherits

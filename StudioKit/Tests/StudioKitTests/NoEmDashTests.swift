@@ -47,7 +47,6 @@ final class NoEmDashTests: XCTestCase {
         "DraftGate.swift": 1,
         "DraftRouting.swift": 6,
         "DriveVenue.swift": 13,
-        "DuckAuthority.swift": 3,
         "DuckBench.swift": 3,
         "DuckBenchChase.swift": 1,
         "DuckDrive.swift": 7,

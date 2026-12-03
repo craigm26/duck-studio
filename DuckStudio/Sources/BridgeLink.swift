@@ -62,12 +62,23 @@ import DuckKit
 
     private var pump: Task<Void, Never>?
 
-    var isConnected: Bool { client != nil }
+    /// Which way this link reached the duck: the secure gateway's Wi-Fi lane, or the old direct
+    /// bridge. Nil while not connected. Screens say it beside the connection.
+    @Published private(set) var path: DuckGateway.Path?
+
+    /// The Wi-Fi lane through `duck-gateway`, when that is the path. `client` is nil then.
+    private var lane: DuckGatewayTunnel?
+    private var lanePeer: LinePeer?
+    private var laneReading: Task<Void, Never>?
+    private var laneLease: Task<Void, Never>?
+
+    var isConnected: Bool { client != nil || lanePeer != nil }
 
     /// The peer, as the vocabulary rather than as a socket. THE TYPE THE DRIVE
     /// LOOP TAKES: `any DuckPeer`, so nothing on the Play tab has to know
-    /// this is a bridge rather than a bench.
-    var peer: (any DuckPeer)? { client?.peer }
+    /// this is a bridge rather than a bench. On the Wi-Fi lane its reach is
+    /// Pollen's Bluetooth table, so a twist is refused here with the reason.
+    var peer: (any DuckPeer)? { lanePeer ?? client?.peer }
 
     /// How fast this app must send twists to keep this particular robot's
     /// deadmen fed. Derived from what the bridge reported, never assumed.
@@ -95,7 +106,27 @@ import DuckKit
         client = made
         greeting = made.greeting
         self.host = host
+        path = .direct
         listen(to: made.peer)
+    }
+
+    /// Open the duck's Wi-Fi lane through its secure gateway (port 9444), proving `code`.
+    ///
+    /// Throws `DuckGateway.Failure`: `.noGateway` when the port refused, which is the one answer a
+    /// caller may follow with the old bridge (`DuckGatewayLane.next`). A code the duck did not
+    /// accept is never followed by the old path.
+    func connectGateway(host: String, code: DuckSetupCode) async throws {
+        disconnect()
+        let stream = try await GatewayStream.connect(host: host, port: DuckGateway.lanePort)
+        let tunnel = try await DuckGatewayTunnel.open(over: stream, door: .lane, code: code)
+        let peer = await DuckGatewayLane.peer(over: tunnel, name: code.robotId)
+        lane = tunnel
+        lanePeer = peer
+        self.host = host
+        path = .gateway(.lane)
+        listen(to: peer)
+        laneReading = Task { await peer.read() }
+        laneLease = Task { await DuckGatewayLane.keepAlive(peer) }
     }
 
     /// Ask the robot to start pushing its state, and record what it is running.
@@ -108,7 +139,7 @@ import DuckKit
     /// connection.
     @discardableResult
     func subscribeToState() async throws -> DuckSubscription {
-        guard let peer = client?.peer else { throw LinkGone.notConnected }
+        guard let peer else { throw LinkGone.notConnected }
         let reply = try await peer.call(.subscribe(hz: DuckSubscription.watchingRateHz))
         if let refusal = reply.failure {
             throw LinkGone.refused(refusal.says)
@@ -125,6 +156,12 @@ import DuckKit
         pump = nil
         client?.close()
         client = nil
+        laneLease?.cancel(); laneLease = nil
+        laneReading?.cancel(); laneReading = nil
+        if let lanePeer { Task { await lanePeer.close() } }
+        lanePeer = nil
+        lane?.close(); lane = nil
+        path = nil
         greeting = nil
         subscription = nil
         lastState = nil
@@ -160,7 +197,7 @@ import DuckKit
             // THE STREAM ENDING IS THE LINK ENDING, and it is said rather than
             // gone quiet: a `for await` that simply stops producing looks
             // exactly like a duck standing still.
-            guard let self, self.client != nil else { return }
+            guard let self, self.isConnected else { return }
             self.disconnect()
         }
     }

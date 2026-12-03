@@ -47,7 +47,7 @@ final class DuckPeerTests: XCTestCase {
     func testEveryMethodIsSpelledOnce() {
         let names = Set(DuckMethod.allCases.map(\.rawValue))
         XCTAssertEqual(names.count, DuckMethod.allCases.count)
-        XCTAssertEqual(DuckMethod.allCases.count, 19,
+        XCTAssertEqual(DuckMethod.allCases.count, 21,
                        "A method was added or removed. That is fine — but the routing table and "
                        + "the reach tests below are the reason this count is pinned.")
         // FOURTEEN SINCE `robot.subscribe` ARRIVED. It is the method that turns
@@ -238,7 +238,8 @@ final class DuckPeerTests: XCTestCase {
         // `robot.skills` and `robot.sound` included — and the bridge's own
         // `studio.installPolicy` and `dream.*`.
         // SIXTEEN since `robot.policies` (build 92), read before a Sit or a Stand.
-        XCTAssertEqual(buildable.count, 16)
+        // EIGHTEEN since `robot.mode` and `robot.autonomous` (2026-12), the Wi-Fi lane's switches.
+        XCTAssertEqual(buildable.count, 18)
         for method in DuckMethod.allCases where method.mutatesTheRecoveryPath {
             XCTAssertNil(DuckCall.shape(of: method), method.rawValue)
             XCTAssertFalse(buildable.contains(method), method.rawValue)
@@ -281,7 +282,7 @@ final class DuckPeerTests: XCTestCase {
     func testWebRTCCarriesTheWholeRobotSurface() {
         XCTAssertEqual(DuckMethod.reach(for: .webRTC),
                        [.hello, .move, .head, .look, .stop, .enable, .initPose, .relax,
-                        .subscribe, .doSkill, .skills, .sound, .policies])
+                        .subscribe, .doSkill, .skills, .sound, .policies, .mode, .autonomous])
     }
 
     /// A method routed nowhere is almost certainly a routing slip rather than a

@@ -80,6 +80,12 @@ public enum DuckMethod: String, CaseIterable, Sendable {
     /// `DuckSound` names are Pollen's `SoundTag` names exactly. Sent as a request, because a
     /// robot with no voice refuses with a reason and the plan should hear it.
     case sound = "robot.sound"
+    /// `robot.mode`: which drive mode, and which switches (soccer, the duck on its own, the
+    /// laser, the theremin, the light) are on. A read. Routed over Bluetooth and the Wi-Fi lane.
+    case mode = "robot.mode"
+    /// `robot.autonomous`: the duck on its own (`autod`), on or off. One request, not a stream;
+    /// Pollen routes it over Bluetooth and the Wi-Fi lane as a switch, like an NFC mode tag.
+    case autonomous = "robot.autonomous"
 
     /// What is the duck doing right now.
     ///
@@ -164,7 +170,7 @@ public enum DuckMethod: String, CaseIterable, Sendable {
         switch self {
         case .pairingPin, .setPairingPin, .update: return true
         case .hello, .move, .head, .look, .stop, .enable, .initPose, .relax, .state,
-             .subscribe, .doSkill, .skills, .sound, .policies: return false
+             .subscribe, .doSkill, .skills, .sound, .policies, .mode, .autonomous: return false
         // A NEW FILE ON THE DISK IS NOT THE RECOVERY PATH. The recovery path
         // is pairing and firmware — what gets a person back INTO a robot. An
         // installed policy does nothing until robotd is restarted and a slot
@@ -201,6 +207,7 @@ public enum DuckMethod: String, CaseIterable, Sendable {
         case .webRTC: return Set(allCases.filter(\.overWebRTC))
         case .bench: return Set(allCases.filter(\.overBench))
         case .bridge: return Set(allCases.filter(\.overBridge))
+        case .lane: return Set(allCases.filter(\.overLane))
         }
     }
 
@@ -226,6 +233,8 @@ public enum DuckMethod: String, CaseIterable, Sendable {
         // A kick over a link that cannot carry a stop is a kick nobody can take back.
         case .doSkill, .skills, .sound, .policies: return false
         case .installPolicy, .dream: return false
+        // Pollen's radio routes both; this app's Bluetooth link has no screen that sends them.
+        case .mode, .autonomous: return false
         }
     }
 
@@ -235,6 +244,8 @@ public enum DuckMethod: String, CaseIterable, Sendable {
         switch self {
         case .hello, .move, .head, .look, .stop, .enable, .initPose, .relax,
              .subscribe, .doSkill, .skills, .sound, .policies: return true
+        // `mediad/src/route.rs` permits both (7b56044).
+        case .mode, .autonomous: return true
         // `state` is not a method `robotd` answers, and `reach` is not the
         // place to wish that it were.
         case .state, .pairingPin, .setPairingPin, .update, .installPolicy, .dream: return false
@@ -264,6 +275,7 @@ public enum DuckMethod: String, CaseIterable, Sendable {
         // rather than a kick being posted to a URL that does not exist.
         case .doSkill, .skills, .sound, .policies: return false
         case .pairingPin, .setPairingPin, .update, .installPolicy, .dream: return false
+        case .mode, .autonomous: return false
         }
     }
 
@@ -283,7 +295,30 @@ public enum DuckMethod: String, CaseIterable, Sendable {
         // OPENCASTOR'S BRIDGE ANSWERS IT; one without the verbs says so in its
         // greeting (`Greeting.dream`), and the screen reads that first.
         case .dream: return true
+        // The bridge relays to robotd, which answers both.
+        case .mode, .autonomous: return true
         case .pairingPin, .setPairingPin, .update: return false
+        }
+    }
+
+    /// The Wi-Fi lane (`duck-gateway` port 9444) is a `btd` session, so this column is Pollen's
+    /// Bluetooth routing table, `btd/src/route.rs` at pollen-robotics/microduck 7b56044, and not
+    /// this app's opinion of it.
+    ///
+    /// NO STEERING, NO STOP, NO STREAM. `robot.move`, `robot.head`, `robot.look`, `robot.stop`,
+    /// `robot.relax` and `robot.subscribe` are refused by name there: teleop and the state stream
+    /// belong to the WebRTC datachannel. What stops a duck when nobody is steering is its own
+    /// deadman. The pairing PIN calls are refused too. The update family is routed (apply,
+    /// rollback, select; pin and reset-to-golden are not), and this link's credential is the
+    /// setup code, which is what `DuckAuthority.provedSetupCode` lets it reach.
+    private var overLane: Bool {
+        switch self {
+        case .hello, .enable, .initPose, .doSkill, .skills, .policies, .sound, .mode, .autonomous: return true
+        case .update: return true
+        case .move, .head, .look, .stop, .relax, .subscribe: return false
+        case .pairingPin, .setPairingPin: return false
+        // Not robot methods at all: `studio.*` and `dream.*` are answered by Studio's own bridge.
+        case .state, .installPolicy, .dream: return false
         }
     }
 }
@@ -307,6 +342,9 @@ public enum DuckTransportKind: String, CaseIterable, Sendable {
     /// Another copy of this app, relaying to a duck it can reach and this one
     /// cannot.
     case bridge
+    /// The duck's own Wi-Fi lane, through `duck-gateway` on port 9444 after the setup code
+    /// has been proved. Bluetooth's routing table, over Wi-Fi.
+    case lane
 
     public var label: String {
         switch self {
@@ -314,6 +352,7 @@ public enum DuckTransportKind: String, CaseIterable, Sendable {
         case .webRTC: return "WebRTC"
         case .bench: return "Bench"
         case .bridge: return "Bridge"
+        case .lane: return "Wi-Fi lane"
         }
     }
 }
@@ -460,6 +499,10 @@ public enum DuckCall: Equatable, Sendable {
     case sound(DuckSound)
     /// `robot.policies`: the mode, the motor bus and the sitting latch.
     case policies
+    /// `robot.mode`: which switches are on. A read.
+    case mode
+    /// `robot.autonomous`: the duck on its own, on or off.
+    case autonomous(Bool)
 
     /// What this is called on the wire.
     public var method: DuckMethod {
@@ -480,6 +523,8 @@ public enum DuckCall: Equatable, Sendable {
         case .skills: return .skills
         case .sound: return .sound
         case .policies: return .policies
+        case .mode: return .mode
+        case .autonomous: return .autonomous
         }
     }
 
@@ -496,7 +541,7 @@ public enum DuckCall: Equatable, Sendable {
         switch self {
         case .move, .head: return true
         case .hello, .look, .stop, .enable, .initPose, .relax, .state, .subscribe,
-             .installPolicy, .dream, .doSkill, .skills, .sound, .policies: return false
+             .installPolicy, .dream, .doSkill, .skills, .sound, .policies, .mode, .autonomous: return false
         }
     }
 
@@ -644,6 +689,11 @@ public enum DuckCall: Equatable, Sendable {
         case .sound(let tag):
             // `SoundParams { tag, hold? }`. `hold` is left out: a plan's sound is one-shot.
             return ["tag": tag.rawValue]
+        case .mode:
+            return nil
+        case .autonomous(let on):
+            // `AutonomyParams { active }`, deny_unknown_fields.
+            return ["active": on]
         }
     }
 
@@ -681,6 +731,8 @@ public enum DuckCall: Equatable, Sendable {
         case .skills: return .skills
         case .sound: return .sound(.chirp)
         case .policies: return .policies
+        case .mode: return .mode
+        case .autonomous: return .autonomous(false)
         case .pairingPin, .setPairingPin, .update: return nil
         }
     }

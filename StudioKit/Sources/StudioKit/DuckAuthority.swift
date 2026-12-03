@@ -21,6 +21,12 @@ import Foundation
 /// object while standing next to it; the other says nothing on the far end asked
 /// who is calling. Those are the only two states any transport in this app can
 /// be in today, and when a third arrives it arrives with the code that earns it.
+///
+/// THE THIRD ARRIVED WITH `DuckNoise` (2026-12). Pollen's `duck-gateway` admits a peer only after
+/// a Noise handshake keyed by the duck's setup code, and the Wi-Fi lane behind it is the only link
+/// here whose far end checks a secret before it answers. It is still not `authenticated`: the
+/// code is a bearer secret printed on the duck, so what it proves is that the caller holds that
+/// code, not who they are.
 public enum DuckAuthority: String, CaseIterable, Equatable, Sendable {
 
     /// Bluetooth: somebody paired with a duck they were standing next to.
@@ -44,6 +50,14 @@ public enum DuckAuthority: String, CaseIterable, Equatable, Sendable {
     /// simulator's token matched.
     case nothingHasBeenProved
 
+    /// The Wi-Fi lane: the duck's gateway checked that this device holds its setup code.
+    ///
+    /// Pollen gives this credential exactly Bluetooth's routing table, including the update
+    /// family, on the grounds that it is the same secret the secure Bluetooth session checks
+    /// (`btd/src/lane.rs`). So the recovery path this app gates is reachable on it, as on
+    /// Bluetooth; the pairing PIN calls are refused by the duck on both.
+    case provedSetupCode
+
     /// Which of the two a transport is, exhaustively.
     ///
     /// NO `default`, for `DuckMethod.reach(for:)`'s stated reason. A transport
@@ -55,6 +69,7 @@ public enum DuckAuthority: String, CaseIterable, Equatable, Sendable {
         switch transport {
         case .ble: return .bondedInPerson
         case .webRTC, .bridge, .bench: return .nothingHasBeenProved
+        case .lane: return .provedSetupCode
         }
     }
 
@@ -78,7 +93,7 @@ public enum DuckAuthority: String, CaseIterable, Equatable, Sendable {
     /// trust.
     public func mayReach(_ method: DuckMethod) -> Bool {
         guard method.mutatesTheRecoveryPath else { return true }
-        return self == .bondedInPerson
+        return self == .bondedInPerson || self == .provedSetupCode
     }
 
     /// What this link has established, for the line under a control that is not
@@ -92,22 +107,25 @@ public enum DuckAuthority: String, CaseIterable, Equatable, Sendable {
                  + "whose phone it was."
         case .nothingHasBeenProved:
             return "Nothing on the other end of this link has asked who is calling. Whatever got "
-                 + "you to the address is what you have — a bench token, if there is one, says "
+                 + "you to the address is what you have: a bench token, if there is one, says "
                  + "you may run physics on that machine and says nothing about a duck. So the "
                  + "calls that rewrite a pairing PIN or start a firmware write are not offered "
                  + "here: they are the way back into a robot, and this link cannot tell you from "
                  + "anybody else who can reach it."
+        case .provedSetupCode:
+            return "Connected through the duck's secure gateway. The duck checked that this device "
+                 + "holds its setup code before it answered anything. The code is printed on the "
+                 + "duck, so this says the caller has the code, not who the caller is."
         }
     }
 
     /// Why there is no third case, as a sentence a screen can print beside a
     /// link's name.
     public static let noLinkHereHasAuthenticated =
-        "No link in this app authenticates a caller to a duck. Bluetooth pairs — a bond made in "
-      + "person, which is a real credential and not an identity — and the bench's bearer token, "
-      + "where there is one, authorises the use of a simulator rather than a robot. WebRTC and "
-      + "the bridge would both need one and neither exists: how a phone proves who it is to "
-      + "mediad is the second of the five things this app does not know about that transport. "
-      + "There is deliberately no \"authenticated\" state to set, because the first screen that "
-      + "wanted a tick would set it."
+        "No link in this app proves who a person is to a duck. Bluetooth pairs, a bond made in "
+      + "person, which is a real credential and not an identity. The secure gateway checks that "
+      + "this device holds the duck's setup code, which is a secret printed on the duck and not "
+      + "an identity either. The bench's bearer token, where there is one, authorises the use of a "
+      + "simulator rather than a robot. There is deliberately no \"authenticated\" state to set, "
+      + "because the first screen that wanted a tick would set it."
 }

@@ -4,6 +4,12 @@ import StudioKit
 
 /// The duck's head camera, read a few times a second from the robot's own `/frame`.
 ///
+/// THE SECURE GATEWAY FIRST (2026-12). Since daemon 0.19 `/frame` is on the duck's loopback and
+/// only `duck-gateway` is on the network. So `start` tries the gateway's media door (9443) first
+/// with the saved setup code: if the duck answers there, its camera is WebRTC-only and this card
+/// says so, naming the video service that answered. Only a duck that refuses 9443 (an older daemon,
+/// or Pollen's simulator) gets the old `/frame` stills, and the card says which path it used.
+///
 /// See `DuckCamera` for why stills and not WebRTC. Works the same against a robot on the floor
 /// and a duck in Pollen's simulator: only the address differs. Decoded with ImageIO so the same
 /// file draws on iOS and macOS.
@@ -13,6 +19,8 @@ final class DuckCameraFeed: ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var fps: Double = 0
     @Published private(set) var running = false
+    /// Which way the camera was reached, or nil before `start` decided.
+    @Published private(set) var path: DuckGateway.Path?
     /// Read Duck Cards in each picture. Off by default: the finder costs a pass over every frame.
     @Published var readCards = false {
         didSet { if !readCards { cards = nil; reading = nil; watcher = DuckCards.Watcher() } }
@@ -74,7 +82,16 @@ final class DuckCameraFeed: ObservableObject {
         guard let url = address.frameURL else { problem = DuckCamera.Words.notAnAddress; return }
         running = true
         problem = nil
+        path = nil
         task = Task { [weak self] in
+            if let secure = await Self.tryGateway(host: address.host) {
+                guard let self, !Task.isCancelled else { return }
+                self.path = .gateway(.media)
+                self.problem = secure
+                return
+            }
+            if Task.isCancelled { return }
+            self?.path = .direct
             var stamps: [Date] = []
             while !Task.isCancelled {
                 let began = Date()
@@ -124,6 +141,36 @@ final class DuckCameraFeed: ObservableObject {
         task = nil
         running = false
         fps = 0
+        path = nil
+    }
+
+    /// Try the duck's secure gateway. Nil when the duck refuses its media port (no gateway: use
+    /// `/frame`); otherwise the sentence to show, which never falls back to the old path.
+    nonisolated static func tryGateway(host: String) async -> String? {
+        let stream: GatewayStream
+        do { stream = try await GatewayStream.connect(host: host, port: DuckGateway.mediaPort, timeout: 3) }
+        catch { return nil }
+        guard let code = KeychainDuckSetupCodeStore.current else {
+            stream.close()
+            return DuckGateway.Words.needsCode
+        }
+        do {
+            let tunnel = try await DuckGatewayTunnel.open(over: stream, door: .media, code: code)
+            let signaller = try await DuckGatewaySignaller.open(tunnel)
+            var producer: DuckSignalling.Producer?
+            for _ in 0..<4 {
+                guard let message = try await signaller.next() else { break }
+                if case .welcome = message { try await signaller.send(DuckSignalling.list()) }
+                if case .producers(let list) = message { producer = list.first; break }
+            }
+            await signaller.close()
+            let answered = DuckGateway.Words.cameraAnswered(name: producer?.name, release: producer?.release)
+            return answered + " " + DuckGateway.Words.cameraNeedsWebRTC
+        } catch let failure as DuckGateway.Failure {
+            return failure.said
+        } catch {
+            return DuckGateway.Words.closed
+        }
     }
 
     /// The cards in one picture. StudioKit reads; this only hands it the picture and keeps the
@@ -266,13 +313,18 @@ struct DuckCameraCard: View {
                 .buttonStyle(.primaryAction)
                 .disabled(!feed.running && parsed == nil)
                 Spacer()
-                if let console = parsed?.consoleURL {
+                if feed.path != .gateway(.media), let console = parsed?.consoleURL {
                     Link(destination: console) {
                         Label(DuckCamera.Words.liveVideo, systemImage: "safari")
                             .font(.footnote)
                     }
                     .tint(Theme.actionInk)
                 }
+            }
+            if let path = feed.path {
+                Label(path.said, systemImage: path.symbol)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !address.isEmpty, parsed == nil {
                 Text(DuckCamera.Words.notAnAddress)

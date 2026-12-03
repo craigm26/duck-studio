@@ -1,0 +1,30 @@
+{
+  "challenge": "493e82fc74464a59268817623d2053c5eb8e2cc4a988b4fee179ec6b010d531d7a7bf8485a4d6a41413dcfa7ff9a60c8",
+  "checked_against": "duck-auth RobotConfirm::respond/receive and ClientStart::begin/receive, both directions",
+  "client_ephemeral": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+  "client_to_robot": [
+    {
+      "ciphertext": "d49bfcd7bde80c1f24f9fc51e024f3a7d8c5d15e3bf24a1f7969b6fa7aa72c89434843e239687dca2880be608b5a6c7a64badec5f43499783fe262e21f8864",
+      "plaintext": "7b226a736f6e727063223a22322e30222c226964223a312c226d6574686f64223a22726f626f742e6d6f6465227d0a"
+    },
+    {
+      "ciphertext": "edf8644ca9ee47c98adb84b3dade5337b58aa35c4b605c7d9fa56c7ac4d02b2e",
+      "plaintext": "474554202f20485454502f312e310d0a"
+    }
+  ],
+  "confirm": "fde7e2f7085bc7b0d7c037bf1dff3eb2d68d925e88cf6a7da962cc776ff41e8178fa1149b6b966a11818bd478e",
+  "pattern": "Noise_NNpsk0_25519_ChaChaPoly_SHA256",
+  "prologue": "microduck-ble-auth-v1:duck-a1b2",
+  "psk": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+  "ready": "b0e29219c2116d7e2b225c0a4ee1d0703fd266c2a70cf82e20ac6a0ed41939cee8758684450350d25ab5af98",
+  "robot_ephemeral": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+  "robot_id": "duck-a1b2",
+  "robot_to_client": [
+    {
+      "ciphertext": "ff7e436423d4f800575b07fa71169c9dbcbb550345c9dfdc1d2d3957e401429c76e5d37d550f9842c99debf5175a427cea4b79ab3eea644bf7257aeb672b62d65160",
+      "plaintext": "7b226a736f6e727063223a22322e30222c226964223a312c22726573756c74223a7b226d6f6465223a2277616c6b227d7d0a"
+    }
+  ],
+  "source": "pollen-robotics/microduck@7b560444a3858e8df07c9909e3384cd98a259031 via tools/gateway-harness (snow 0.10, duck-auth)",
+  "start": "79a631eede1bf9c98f12032cdeadd0e7a079398fc786b88cc846ec89af85a51a408faeebe2f67d3fe775109ed25d7748"
+}
