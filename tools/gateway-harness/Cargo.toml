@@ -1,0 +1,19 @@
+[package]
+name = "gateway-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Duck Studio's test peer for Pollen's duck-gateway: fixtures from Pollen's own crates, the btd wifi lane, and a stand-in for mediad's signalling"
+
+# Built as a member of a local clone of pollen-robotics/microduck, never on its own:
+# scripts/gateway_interop.sh copies this directory into the clone and adds it to the
+# workspace, so every crate below resolves through Pollen's own Cargo.lock.
+[dependencies]
+duck-auth = { path = "../duck-auth" }
+btd = { path = "../btd" }
+robotd-params = { path = "../robotd-params" }
+snow = "0.10"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+futures-util = "0.3.33"

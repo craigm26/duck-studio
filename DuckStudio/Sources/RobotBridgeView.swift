@@ -21,6 +21,13 @@ import StudioKit
 /// it does not run the network, it does not restart robotd, and it cannot
 /// install anything on a bridge started without `--policy-dir`.
 ///
+/// THE SECURE GATEWAY FIRST (2026-12). Since daemon 0.19 a stock duck serves nothing on the
+/// network but `duck-gateway`, which wants the duck's setup code proved over Noise. So Connect
+/// tries the gateway's Wi-Fi lane first with the saved code, and falls back to the bridge only
+/// when the duck refuses the gateway's port, which is what a duck on an older daemon does. A code
+/// the duck did not accept never falls back (`DuckGatewayLane.next`). The path in use is said in
+/// the Connected section.
+///
 /// THE TOKEN IS THE BRIDGE'S, NOT HUGGING FACE'S. `BridgeTokenStore` keeps it
 /// under its own Keychain name so the two credentials cannot overwrite each
 /// other; `BridgeHandshake.tokenIsNotSecurity` says what it is for.
@@ -31,6 +38,11 @@ struct RobotBridgeView: View {
     @AppStorage("bridge.host") private var host = ""
     @AppStorage("bridge.port") private var port = BridgeHandshake.defaultPort
     @State private var token = ""
+    @State private var setupCode = ""
+    @State private var savedCodeFor: String?
+    @State private var codeProblem: String?
+    @State private var scanning = false
+    @State private var notice: String?
     @State private var busy = false
     @State private var failure: String?
     @State private var chosenID: String?
@@ -47,6 +59,7 @@ struct RobotBridgeView: View {
 
     var body: some View {
         List {
+            setupCodeSection
             Section {
                 Text(BridgeHandshake.whatABridgeIs)
                     .font(.footnote).foregroundStyle(Theme.textPrimary)
@@ -57,7 +70,7 @@ struct RobotBridgeView: View {
                     .disabled(robot.isConnected)
                 Stepper("Port \(port)", value: $port, in: 1...65535)
                     .disabled(robot.isConnected)
-                SecureField("Token the bridge printed", text: $token)
+                SecureField("Bridge token (older daemons only)", text: $token)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .disabled(robot.isConnected)
                 if robot.isConnected {
@@ -76,8 +89,7 @@ struct RobotBridgeView: View {
                         }
                     }
                     .buttonStyle(.primaryAction)
-                    .disabled(busy || host.trimmingCharacters(in: .whitespaces).isEmpty
-                              || token.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(busy || host.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: {
                 SectionHeading(text: "The bridge")
@@ -87,8 +99,37 @@ struct RobotBridgeView: View {
             }
             .listRowBackground(Theme.surfacePrimary)
 
+            if robot.path == .gateway(.lane) {
+                Section {
+                    Label(DuckGateway.Path.gateway(.lane).said, systemImage: "lock")
+                        .font(.footnote).foregroundStyle(Theme.success)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(DuckAuthority.provedSetupCode.says)
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(DuckGateway.Words.laneDoesNotSteer)
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } header: {
+                    SectionHeading(text: "Connected")
+                }
+                .listRowBackground(Theme.surfacePrimary)
+            }
+
+            if let notice {
+                Section {
+                    Label(notice, systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .listRowBackground(Theme.surfacePrimary)
+            }
+
             if let greeting = robot.greeting {
                 Section {
+                    Label(DuckGateway.Path.direct.said, systemImage: "lock.open")
+                        .font(.footnote).foregroundStyle(Theme.warning)
+                        .fixedSize(horizontal: false, vertical: true)
                     TelemetryRow(label: "Bridge", value: greeting.bridge, unit: "")
                     Text(BridgeHandshake.deadmanSaid(greeting.deadmanMilliseconds))
                         .font(.caption).foregroundStyle(Theme.textSecondary)
@@ -132,6 +173,7 @@ struct RobotBridgeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             token = BridgeTokenStore.load() ?? ""
+            savedCodeFor = KeychainDuckSetupCodeStore.current?.robotId
             if chosenID == nil { chosenID = candidates.first?.id }
         }
         // NO `onDisappear` CLOSE. It used to hang up on the way out, which was
@@ -196,11 +238,115 @@ struct RobotBridgeView: View {
         return lines.joined(separator: "\n\n")
     }
 
-    private func connect() async {
-        busy = true; failure = nil; outcome = nil
-        defer { busy = false }
+    /// The duck's setup code: typed, pasted or scanned once, kept in the Keychain.
+    private var setupCodeSection: some View {
+        Section {
+            if let savedCodeFor {
+                Label(DuckSetupCode.Words.saved(savedCodeFor), systemImage: "key")
+                    .font(.footnote).foregroundStyle(Theme.success)
+                Button(DuckSetupCode.Words.forget, role: .destructive) {
+                    try? KeychainDuckSetupCodeStore.shared.forget(robotId: savedCodeFor)
+                    self.savedCodeFor = KeychainDuckSetupCodeStore.current?.robotId
+                }
+                .disabled(robot.isConnected)
+            }
+            SecureField(DuckSetupCode.Words.placeholder, text: $setupCode)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .disabled(robot.isConnected)
+            HStack {
+                Button(DuckSetupCode.Words.save) { saveCode(setupCode) }
+                    .disabled(setupCode.trimmingCharacters(in: .whitespaces).isEmpty || robot.isConnected)
+                Spacer()
+#if os(iOS)
+                if SetupCodeScanner.canScan {
+                    Button { scanning = true } label: {
+                        Label(DuckSetupCode.Words.scan, systemImage: "qrcode.viewfinder")
+                    }
+                    .disabled(robot.isConnected)
+                }
+#endif
+            }
+            .buttonStyle(.borderless)
+            if let codeProblem {
+                Text(codeProblem).font(.caption).foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } header: {
+            SectionHeading(text: DuckSetupCode.Words.heading)
+        } footer: {
+            Text(DuckSetupCode.Words.footer)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .listRowBackground(Theme.surfacePrimary)
+#if os(iOS)
+        .sheet(isPresented: $scanning) {
+            SetupCodeScanner { scanned in
+                scanning = false
+                saveCode(scanned)
+            }
+            .ignoresSafeArea()
+            .stopPill()
+        }
+#endif
+    }
+
+    private func saveCode(_ text: String) {
         do {
-            try await robot.connect(host: host.trimmingCharacters(in: .whitespaces),
+            let code = try DuckSetupCode.parse(text)
+            try KeychainDuckSetupCodeStore.shared.save(code)
+            savedCodeFor = code.robotId
+            codeProblem = nil
+            setupCode = ""
+        } catch let problem as DuckSetupCode.Problem {
+            codeProblem = problem.said
+        } catch {
+            codeProblem = error.localizedDescription
+        }
+    }
+
+    /// The gateway first; the bridge only for a duck that has no gateway.
+    private func connect() async {
+        busy = true; failure = nil; outcome = nil; notice = nil
+        defer { busy = false }
+        let target = host.trimmingCharacters(in: .whitespaces)
+        let haveToken = !token.trimmingCharacters(in: .whitespaces).isEmpty
+        let tried: DuckGatewayLane.Outcome
+        if let code = KeychainDuckSetupCodeStore.current {
+            do {
+                try await robot.connectGateway(host: target, code: code)
+                tried = .opened
+            } catch let failure as DuckGateway.Failure {
+                tried = DuckGatewayLane.Outcome(failure)
+            } catch {
+                tried = .failed(.closed)
+            }
+        } else {
+            // No code saved: see whether the duck has a gateway at all before choosing.
+            do {
+                let probe = try await GatewayStream.connect(host: target, port: DuckGateway.lanePort)
+                probe.close()
+                tried = .answeredWithoutCode
+            } catch let failure as DuckGateway.Failure {
+                tried = DuckGatewayLane.Outcome(failure)
+            } catch {
+                tried = .unreachable
+            }
+        }
+        switch DuckGatewayLane.next(after: tried, directConfigured: haveToken) {
+        case .useGateway:
+            Haptic.connected()
+            return
+        case .askForCode:
+            failure = DuckGateway.Words.needsCode
+            return
+        case .stop(let said):
+            failure = said
+            return
+        case .useDirect:
+            notice = DuckGateway.Words.fallingBack
+        }
+        do {
+            try await robot.connect(host: target,
                                     port: port,
                                     token: token.trimmingCharacters(in: .whitespaces))
             BridgeTokenStore.save(token)

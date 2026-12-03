@@ -49,6 +49,10 @@ public enum DuckLineTransport: String, CaseIterable, Sendable {
     /// cannot.
     case bridge
 
+    /// The duck's Wi-Fi lane through `duck-gateway` (port 9444): NDJSON lines inside an
+    /// authenticated Noise tunnel, one JSON-RPC object per line, as `btd/src/lane.rs` frames them.
+    case lane
+
     /// Which link this is, for `reach` and for `vet`.
     ///
     /// TOTAL BY CONSTRUCTION rather than by a lookup that could go missing: a
@@ -59,6 +63,7 @@ public enum DuckLineTransport: String, CaseIterable, Sendable {
         case .ble: return .ble
         case .webRTC: return .webRTC
         case .bridge: return .bridge
+        case .lane: return .lane
         }
     }
 
@@ -75,6 +80,7 @@ public enum DuckLineTransport: String, CaseIterable, Sendable {
         case .ble: self = .ble
         case .webRTC: self = .webRTC
         case .bridge: self = .bridge
+        case .lane: self = .lane
         case .bench: return nil
         }
     }
@@ -82,7 +88,7 @@ public enum DuckLineTransport: String, CaseIterable, Sendable {
     /// Why a transport is not one of these, or nil for the three that are.
     public static func whyNot(_ kind: DuckTransportKind) -> String? {
         switch kind {
-        case .ble, .webRTC, .bridge: return nil
+        case .ble, .webRTC, .bridge, .lane: return nil
         case .bench: return benchIsNotALine
         }
     }

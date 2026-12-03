@@ -18,7 +18,8 @@ final class DuckLineTransportTests: XCTestCase {
         XCTAssertEqual(DuckLineTransport.ble.kind, .ble)
         XCTAssertEqual(DuckLineTransport.webRTC.kind, .webRTC)
         XCTAssertEqual(DuckLineTransport.bridge.kind, .bridge)
-        XCTAssertEqual(DuckLineTransport.allCases.count, 3)
+        XCTAssertEqual(DuckLineTransport.lane.kind, .lane)
+        XCTAssertEqual(DuckLineTransport.allCases.count, 4)
     }
 
     /// THE ONE THAT CANNOT BE CONSTRUCTED. A bench answers HTTP posts; a
@@ -30,6 +31,7 @@ final class DuckLineTransportTests: XCTestCase {
         XCTAssertNotNil(DuckLineTransport(.ble))
         XCTAssertNotNil(DuckLineTransport(.webRTC))
         XCTAssertNotNil(DuckLineTransport(.bridge))
+        XCTAssertNotNil(DuckLineTransport(.lane))
     }
 
     /// The refusal is by identity, not by content — a test comparing the two

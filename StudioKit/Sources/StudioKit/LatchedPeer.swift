@@ -53,11 +53,12 @@ public final class LatchedPeer: DuckPeer, @unchecked Sendable {
     /// Whether this call may go out while the latch is shut.
     public static func passesWhileLatched(_ c: DuckCall) -> Bool {
         switch c {
-        case .stop, .hello, .state, .subscribe, .skills, .policies:
+        case .stop, .hello, .state, .subscribe, .skills, .policies, .mode:
             return true
         case .dream(let d):
             return d.verb == .end || d.verb == .status || d.verb == .keyCheck || d.verb == .keyClear
-        case .move, .head, .look, .enable, .initPose, .relax, .installPolicy, .doSkill, .sound:
+        case .move, .head, .look, .enable, .initPose, .relax, .installPolicy, .doSkill, .sound,
+             .autonomous:
             return false
         }
     }

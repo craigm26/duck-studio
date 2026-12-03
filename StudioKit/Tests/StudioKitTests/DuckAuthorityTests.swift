@@ -11,14 +11,18 @@ import XCTest
 /// a red build in front of it.
 final class DuckAuthorityTests: XCTestCase {
 
-    func testThereAreTwoCasesAndNeitherOfThemIsAuthenticated() {
-        XCTAssertEqual(DuckAuthority.allCases.count, 2)
+    /// THREE SINCE 2026-12, AND STILL NOT `authenticated`. The third, `provedSetupCode`, arrived
+    /// with the code that earns it: Pollen's gateway runs a Noise handshake keyed by the duck's
+    /// setup code before it answers (`DuckNoise`, checked against Pollen's own gateway). It says
+    /// the caller holds the code, which is printed on the duck, not who the caller is.
+    func testThereAreThreeCasesAndNoneOfThemIsAuthenticated() {
+        XCTAssertEqual(DuckAuthority.allCases.count, 3)
         for authority in DuckAuthority.allCases {
             XCTAssertFalse(authority.rawValue.lowercased().contains("authenticated"),
                            authority.rawValue)
         }
         XCTAssertEqual(Set(DuckAuthority.allCases.map(\.rawValue)),
-                       ["bondedInPerson", "nothingHasBeenProved"])
+                       ["bondedInPerson", "nothingHasBeenProved", "provedSetupCode"])
     }
 
     /// Bluetooth is the only link with a credential, and the credential is that
@@ -28,6 +32,7 @@ final class DuckAuthorityTests: XCTestCase {
         XCTAssertEqual(DuckAuthority.of(.webRTC), .nothingHasBeenProved)
         XCTAssertEqual(DuckAuthority.of(.bridge), .nothingHasBeenProved)
         XCTAssertEqual(DuckAuthority.of(.bench), .nothingHasBeenProved)
+        XCTAssertEqual(DuckAuthority.of(.lane), .provedSetupCode)
     }
 
     /// A BENCH TOKEN IS NOT AN EXCEPTION AND THE SENTENCE SAYS SO, because it
@@ -39,8 +44,9 @@ final class DuckAuthorityTests: XCTestCase {
         XCTAssertTrue(said.contains("says nothing about a duck"), said)
         XCTAssertTrue(DuckAuthority.bondedInPerson.says.contains("standing next to"),
                       DuckAuthority.bondedInPerson.says)
-        XCTAssertTrue(DuckAuthority.noLinkHereHasAuthenticated.contains("mediad"),
+        XCTAssertTrue(DuckAuthority.noLinkHereHasAuthenticated.contains("setup code"),
                       DuckAuthority.noLinkHereHasAuthenticated)
+        XCTAssertTrue(DuckAuthority.provedSetupCode.says.contains("not who the caller is"))
     }
 
     /// The three methods that own somebody's way back into their robot, and the
@@ -48,6 +54,8 @@ final class DuckAuthorityTests: XCTestCase {
     func testOnlyTheRecoveryPathIsGatedByAuthority() {
         for method in DuckMethod.allCases {
             XCTAssertTrue(DuckAuthority.bondedInPerson.mayReach(method), method.rawValue)
+            // Pollen gives the lane Bluetooth's table, update family included, on this credential.
+            XCTAssertTrue(DuckAuthority.provedSetupCode.mayReach(method), method.rawValue)
             XCTAssertEqual(DuckAuthority.nothingHasBeenProved.mayReach(method),
                            !method.mutatesTheRecoveryPath, method.rawValue)
         }

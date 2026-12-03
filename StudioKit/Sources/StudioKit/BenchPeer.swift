@@ -214,6 +214,8 @@ public actor BenchPeer: DuckPeer {
         case .skills: return .skillsAreTheBenchsOwn(.skills)
         case .policies: return .skillsAreTheBenchsOwn(.policies)
         case .sound: return .noVoice
+        case .mode: return .noSwitches(.mode)
+        case .autonomous: return .noSwitches(.autonomous)
         case .hello, .move, .stop, .state: return nil
         }
     }
@@ -248,6 +250,8 @@ public actor BenchPeer: DuckPeer {
         case skillsAreTheBenchsOwn(DuckMethod)
         /// `robot.sound`: a bench has no speaker.
         case noVoice
+        /// `robot.mode` / `robot.autonomous`: a bench has none of the duck's own switches.
+        case noSwitches(DuckMethod)
 
         public var message: String {
             switch self {
@@ -294,6 +298,10 @@ public actor BenchPeer: DuckPeer {
                      + "the state block it just computed, which is what studio.state reads here. "
                      + "Accepting a subscription would be a promise that states are now arriving "
                      + "on their own when nothing will ever send one."
+            case .noSwitches(let method):
+                return "\(method.rawValue) reads or throws one of a duck's own switches, the drive "
+                     + "mode or the duck on its own, and a bench has none of them. It answers on a "
+                     + "real duck, over the Wi-Fi lane or the bridge."
             case .skillsAreTheBenchsOwn(let method):
                 return "\(method.rawValue) asks robotd about its skills by name, and a bench is not "
                      + "robotd. A bench runs a kick or a sit through its own endpoints, under the "
@@ -391,7 +399,7 @@ public actor BenchPeer: DuckPeer {
             guard let live else { throw Refusal.nothingHasHappenedYet }
             return DuckReply(id: id, result: try Self.stateResult(live), failure: nil)
         case .move, .head, .look, .enable, .initPose, .relax, .installPolicy, .dream, .subscribe,
-             .doSkill, .skills, .sound, .policies:
+             .doSkill, .skills, .sound, .policies, .mode, .autonomous:
             // UNREACHABLE, AND A THROW RATHER THAN A CRASH. `refusal(for:)`
             // has answered for five of these six — head, look, enable,
             // initPose, relax — and `vet` for the sixth, `move`, which is a
