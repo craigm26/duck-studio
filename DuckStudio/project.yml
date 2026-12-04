@@ -114,6 +114,10 @@ targets:
       # read-only ones. Only MCPServerView.swift imports it (`MCPBoundaryTests`).
       - package: StudioKit
         product: StudioMCP
+      # Speech-reactive empathy adapters (empathy-layer.md section 3): CoreML + optional LAN HTTP
+      # sidecar, fenced outside StudioKit so StopPath never imports them.
+      - package: StudioKit
+        product: StudioEmpathy
       - package: DuckKit
         product: DuckKit
       # The fingerprint and the official-release manifest. This is the product
