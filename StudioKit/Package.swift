@@ -21,6 +21,10 @@ let package = Package(
         // The MCP client (brains-layer.md 5.3), a separate product so StudioKit itself never
         // imports the SDK and StopPath cannot reach it.
         .library(name: "StudioMCP", targets: ["StudioMCP"]),
+        // Speech-reactive empathy runtimes (empathy-layer.md section 3): CoreML on Apple
+        // platforms and optional LAN HTTP sidecar, fenced out of StudioKit so StopPath never
+        // imports CoreML or networking.
+        .library(name: "StudioEmpathy", targets: ["StudioEmpathy"]),
     ],
     dependencies: [
         // By tag, never by sibling path: an inspector that reports which
@@ -106,6 +110,14 @@ let package = Package(
                 .product(name: "MCP", package: "swift-sdk", condition: .when(platforms: [.iOS, .macOS])),
                 .product(name: "Logging", package: "swift-log"),
             ]
+        ),
+        .target(
+            name: "StudioEmpathy",
+            dependencies: ["StudioKit"]
+        ),
+        .testTarget(
+            name: "StudioEmpathyTests",
+            dependencies: ["StudioEmpathy", "StudioKit"]
         ),
         .testTarget(
             name: "StudioKitTests",
