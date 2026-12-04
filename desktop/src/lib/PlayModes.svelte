@@ -2,8 +2,9 @@
   // The play modes over the stage: the caption box, the mode list, Confirm and
   // Clear, and the Talk box. The rules and every caption come from duckbench's
   // pinned playmodes.js (see play.svelte.ts); this only draws them.
-  import { app } from './app.svelte';
+  import { app, go } from './app.svelte';
   import { motionTrack } from './poses';
+  import { loadEmpathyURL, classifyEmpathy } from './empathy';
   import {
     play, bootPlay, modeHint, setMode, confirm, clear, dropBall, planMotion,
     hear, setLevel, setUseModel, listenOnce,
@@ -15,18 +16,55 @@
     if (canvas && app.status.activity !== 'loading' && app.status.activity !== 'error') void bootPlay(canvas);
   });
 
-  let open = $state(true);
+  // Start collapsed in default drive mode so the 3D duck owns the viewport;
+  // auto-expand whenever the user enters an active mode (Talk, Ball, Spot, etc.).
+  let open = $state(false);
   let earlier = $state(false);
   let said = $state('');
   let motionId = $state('');
   let askModel = $state(false);
+  let lastSidecar = $state<string | null>(null);
 
+  const empathyURL = $derived(app.tab === 'play' ? loadEmpathyURL() : '');
   const latest = $derived(play.captions.length ? play.captions[play.captions.length - 1] : 'The duck is standing.');
+  const idleCaption = $derived(play.mode === 'drive' && !play.reacting && play.captions.length <= 1);
   const hint = $derived(play.mode === 'drive'
-    ? 'Pick a mode, then click the floor in the picture. Off means you drive as usual.'
+    ? 'Pick a mode or click Talk. Off means you drive with the stick, keys or a gamepad.'
     : modeHint(play.mode));
 
-  function sayIt() { const t = said; said = ''; if (t.trim()) hear(t); }
+  function pickMode(next: string) {
+    setMode(next);
+    open = next !== 'drive';
+    if (next !== 'talk') lastSidecar = null;
+  }
+
+  function toggleTalk() {
+    pickMode(play.mode === 'talk' ? 'drive' : 'talk');
+  }
+
+  async function sayIt() {
+    const t = said.trim();
+    said = '';
+    if (!t) return;
+    lastSidecar = null;
+    if (empathyURL) {
+      const levelMap: Record<string, string> = {
+        whenNecessary: 'when_necessary',
+        whenSure: 'when_sure',
+        evenUnsure: 'even_when_unsure',
+        everySentence: 'every_turn',
+      };
+      const rep = await classifyEmpathy(empathyURL, t, levelMap[play.level] ?? 'when_sure');
+      if (rep) {
+        lastSidecar = rep.preempted_by
+          ? `Sidecar: ${rep.preempted_by} (${rep.latency_ms.toFixed(0)} ms)`
+          : rep.should_play
+            ? `Sidecar: ${rep.emotion} (${Math.round(rep.probability * 100)}%, ${rep.latency_ms.toFixed(0)} ms)`
+            : `Sidecar: neutral (${rep.latency_ms.toFixed(0)} ms)`;
+      }
+    }
+    hear(t);
+  }
   function ghostMotion() {
     const m = app.motions.find(x => x.id === motionId);
     if (!m || !app.robot) return;
@@ -34,8 +72,8 @@
   }
 </script>
 
-<div class="play" aria-label="Play modes">
-  <div class="caption" role="status" aria-live="polite">
+<div class="play" class:compact={!open && play.mode === 'drive'} aria-label="Play modes">
+  <div class="caption" class:idle={idleCaption} role="status" aria-live="polite">
     <p class="now">{latest}</p>
     {#if play.reacting}
       <p class="count">Reacting in {play.reacting.left} s</p>
@@ -56,12 +94,16 @@
     <div class="row">
       <label class="small strong" for="playMode">Mode</label>
       <select id="playMode" value={play.mode} disabled={!play.ready}
-              onchange={e => setMode((e.currentTarget as HTMLSelectElement).value)}>
+              onchange={e => pickMode((e.currentTarget as HTMLSelectElement).value)}>
         <option value="drive">Off: just drive</option>
         {#each play.modes as m}<option value={m.id}>{m.label}</option>{/each}
       </select>
+      <button class="btn small {play.mode === 'talk' ? 'teal' : 'plain'}" disabled={!play.ready}
+              onclick={toggleTalk} title="Talk to the duck">
+        Talk
+      </button>
       <button class="btn small plain" onclick={() => (open = !open)} aria-expanded={open}>
-        {open ? 'Less' : 'More'}
+        {open ? 'Hide' : 'Details'}
       </button>
     </div>
 
@@ -117,12 +159,18 @@
             <select id="talkLevel" value={play.level} onchange={e => setLevel((e.currentTarget as HTMLSelectElement).value)}>
               {#each play.levels as l}<option value={l.id}>{l.words}</option>{/each}
             </select>
+            <button class="btn small plain" onclick={() => go('studio', 'settings')} title="Configure optional local empathy sidecar">
+              {empathyURL ? 'Sidecar on' : 'Sidecar'}
+            </button>
           </div>
+          {#if lastSidecar}
+            <p class="small strong sidecar-badge">{lastSidecar}</p>
+          {/if}
           <label class="small check">
             <input type="checkbox" bind:checked={askModel} onchange={() => setUseModel(askModel)} />
-            When the phrase table is unsure, also ask the chat model set up under Studio, Chat. Off unless you tick it; nothing is sent otherwise.
+            Ask Studio Chat model when unsure (off unless ticked).
           </label>
-          <p class="small muted">A clear feeling gets a head pose after a 3 second countdown; Cancel stops it. A plain sentence gets nothing. Your own saved pose named hello, happy, excited, curious or sad is used first.{play.canListen ? ' Listening uses the browser’s speech recognition, which can send your voice to the browser maker.' : ''}</p>
+          <p class="small muted">Clear feelings react after 3 s (Cancel or Space stops it). Plain sentences stay still.{play.canListen ? ' Browser mic may send audio to the browser maker.' : ''}</p>
         </div>
       {/if}
     {/if}
@@ -131,17 +179,21 @@
 
 <style>
   .play {
-    position: absolute; top: 82px; left: 14px; width: min(500px, calc(100% - 28px));
-    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    position: absolute; top: 76px; left: 14px; width: min(470px, calc(100% - 28px));
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
   }
+  .play.compact { width: min(370px, calc(100% - 28px)); }
   .play > * { pointer-events: auto; }
   /* THE CAPTIONS. Large white words on black, whatever the stage colours are:
      this is how someone who cannot hear the duck knows what it is doing. */
   .caption {
     background: #000; color: #fff; border-radius: var(--radius-control);
-    padding: 10px 14px; box-shadow: var(--shadow-soft);
+    padding: 9px 13px; box-shadow: var(--shadow-soft);
   }
-  .now { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.3; }
+  .caption.idle { padding: 6px 12px; }
+  .now { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.3; }
+  .caption.idle .now { font-size: 15px; }
+  .sidecar-badge { color: var(--brand-primary); }
   .count { margin: 4px 0 0; font-size: 18px; font-weight: 800; color: #ffd24a; }
   .earlier-btn {
     margin-top: 6px; background: none; border: 1px solid #fff6; color: #fff; border-radius: 8px;

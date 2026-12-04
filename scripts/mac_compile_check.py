@@ -65,7 +65,7 @@ Q_SRC = shlex.quote(REMOTE_SRC)
 
 # Everything that must not travel: build products, the git database, and the
 # agent scratch. A 13 MB tarball goes up in seconds; a .build directory does not.
-EXCLUDE = {".git", ".build", ".claude", "DerivedData", "__pycache__"}
+EXCLUDE = {".git", ".build", ".claude", "DerivedData", "__pycache__", "node_modules", "target", "dist"}
 
 
 def password() -> str:

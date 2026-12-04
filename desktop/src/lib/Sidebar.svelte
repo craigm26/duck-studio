@@ -43,6 +43,12 @@
 
   <div class="spacer"></div>
 
+  <button class="tab settings-btn" class:on={app.tab === 'studio' && app.studio === 'settings'}
+          onclick={() => go('studio', 'settings')} title="Appearance, empathy sidecar and keys">
+    <span class="glyph"><Icon name="gear" size={20} /></span>
+    <span class="label">Settings</span>
+  </button>
+
   <div class="duck card" aria-live="polite">
     <span class="dot {state.dot}"></span>
     <div class="who">
@@ -50,7 +56,7 @@
       <span>{state.word}{app.status.variant === 'rollers' ? ' · on skates' : ''}</span>
     </div>
   </div>
-  <p class="real small muted">A real duck connects here once it is on your network.</p>
+  <p class="real small muted">Independent app (not Pollen’s). Runs real physics locally.</p>
 </nav>
 
 <style>

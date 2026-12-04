@@ -103,6 +103,24 @@ public enum EmpathyExpressiveness: String, CaseIterable, Codable, Equatable, Has
         }
     }
 
+    public var title: String {
+        switch self {
+        case .whenNecessary: return "When necessary"
+        case .whenSure: return "When sure"
+        case .evenWhenUnsure: return "Even when unsure"
+        case .everyTurn: return "Every turn"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .whenNecessary: return "Reacts only to strong, unmistakable emotions."
+        case .whenSure: return "Balanced reactions for clear emotions. The default."
+        case .evenWhenUnsure: return "More lively reactions, even on subtle turns."
+        case .everyTurn: return "Reacts on clear emotions and uses a calm nod or curious look on neutral turns."
+        }
+    }
+
     /// Pick the best non-`.none` emotion clearing `threshold`, or a benign filler when permitted.
     public func select(
         from probabilities: [DuckEmotion: Double],
@@ -126,6 +144,17 @@ public enum EmpathyExpressiveness: String, CaseIterable, Codable, Equatable, Has
         }
         return (.none, best.value, false)
     }
+}
+
+/// Every user-facing string for speech-reactive empathy controls, kept in StudioKit so
+/// `DuckEmpathyTests` reads it and no view invents an untested literal.
+public enum EmpathyWords {
+    public static let sectionHeading = "Speech reactions"
+    public static let pickerTitle = "Expressiveness"
+    public static let footer =
+        "How often the duck reacts when you talk to it. Stop words and drive commands always run first, and nothing leaves this device."
+    public static let talkShortcut = "Talk"
+    public static let driveShortcut = "Drive"
 }
 
 // MARK: - last-64 token truncation

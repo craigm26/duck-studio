@@ -48,6 +48,12 @@ final class DuckEmpathyTests: XCTestCase {
             XCTAssertEqual(filler.valence, .neutral)
             XCTAssertNotEqual(filler, .none)
         }
+        for level in EmpathyExpressiveness.allCases {
+            XCTAssertFalse(level.title.isEmpty)
+            XCTAssertFalse(level.detail.isEmpty)
+        }
+        XCTAssertFalse(EmpathyWords.sectionHeading.isEmpty)
+        XCTAssertFalse(EmpathyWords.footer.isEmpty)
     }
 
     func testLast64TruncationKeepsClsSepAndPunchline() {
