@@ -44,8 +44,12 @@ fi
 
 # A locked login keychain fails the archive at the CodeSign step with no useful
 # error. Unlock up front when the password is available (headless always needs it).
-if [ -n "${KEYCHAIN_PASSWORD:-}" ]; then
-  security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$HOME/Library/Keychains/login.keychain-db"
+# If the login keychain passphrase is out of sync on MacInCloud, fall back to
+# `ci.keychain-db` (documented in ios-certificates/opencastor-ci/README.md),
+# archiving unsigned and signing during `-exportArchive` with the Apple
+# Distribution identity inside `ci.keychain-db`.
+ARCHIVE_SIGN_FLAGS=()
+if [ -n "${KEYCHAIN_PASSWORD:-}" ] && security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$HOME/Library/Keychains/login.keychain-db" 2>/dev/null; then
   # Unlocking is not enough on a long run: the keychain auto-locks on its own
   # timer and this pipeline is long, so an ARCHIVE can sign clean and the
   # EXPORT die minutes later with errSecInternalComponent — the very thing the
@@ -68,9 +72,20 @@ if [ -n "${KEYCHAIN_PASSWORD:-}" ]; then
   # keychain. Build 42 lost an afternoon to this. Enforced here every run,
   # because MacInCloud restores machine state between sessions.
   security list-keychains -d user -s "$HOME/Library/Keychains/login.keychain-db"
+elif [ -n "${CI_KEYCHAIN_PASSWORD:-}" ] && [ -f "$HOME/Library/Keychains/ci.keychain-db" ]; then
+  echo "login.keychain-db did not unlock; falling back to ci.keychain-db (unsigned archive + Distribution export)."
+  CI_KC="$HOME/Library/Keychains/ci.keychain-db"
+  security unlock-keychain -p "$CI_KEYCHAIN_PASSWORD" "$CI_KC"
+  security set-keychain-settings "$CI_KC"
+  security set-key-partition-list -S "apple-tool:,apple:,codesign:" -s \
+    -k "$CI_KEYCHAIN_PASSWORD" "$CI_KC" >/dev/null 2>&1 \
+    || echo "WARNING: could not set ci.keychain-db partition list"
+  security list-keychains -d user -s "$CI_KC"
+  security default-keychain -d user -s "$CI_KC"
+  ARCHIVE_SIGN_FLAGS=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 else
   security show-keychain-info "$HOME/Library/Keychains/login.keychain-db" 2>/dev/null \
-    || echo "WARNING: login keychain may be locked — set KEYCHAIN_PASSWORD or run: security unlock-keychain"
+    || echo "WARNING: login keychain may be locked — set KEYCHAIN_PASSWORD or CI_KEYCHAIN_PASSWORD"
 fi
 
 # xcodegen is the source of truth; the .xcodeproj is gitignored + regenerated.
@@ -84,6 +99,7 @@ xcodebuild archive \
   -scheme DuckStudio \
   -destination "generic/platform=$PLATFORM" \
   -archivePath "$ARCHIVE" \
+  "${ARCHIVE_SIGN_FLAGS[@]}" \
   -allowProvisioningUpdates \
   -authenticationKeyPath "$KEY_PATH" \
   -authenticationKeyID "$KEY_ID" \

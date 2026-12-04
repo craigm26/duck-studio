@@ -37,12 +37,38 @@ import mac_compile_check as base  # noqa: E402  (HOST, USER, password(), tarball
 
 KEY_ID = "68T2S87K39"
 ISSUER_ID = "0803ec59-b64d-4014-9519-d5e8c7079f0c"
+CI_KEYCHAIN_OP_REF = "op://Civqo/OpenCastor CI signing/ci-keychain-password"
+
+
+def ci_keychain_password() -> str:
+    """Optional fallback password for `~/Library/Keychains/ci.keychain-db`."""
+    import os
+    import pathlib
+
+    cached = os.environ.get("CI_KEYCHAIN_PASSWORD")
+    if cached:
+        return cached.strip()
+    env = dict(os.environ)
+    if "OP_SERVICE_ACCOUNT_TOKEN" not in env:
+        account = pathlib.Path.home() / ".config/op/service-account.env"
+        if account.exists():
+            for line in account.read_text().splitlines():
+                line = line.strip().removeprefix("export ").strip()
+                if line.startswith("OP_SERVICE_ACCOUNT_TOKEN="):
+                    env["OP_SERVICE_ACCOUNT_TOKEN"] = line.split("=", 1)[1].strip().strip("'\"")
+    try:
+        out = subprocess.run(["op", "read", CI_KEYCHAIN_OP_REF], capture_output=True, text=True,
+                             timeout=30, env=env, check=True)
+        return out.stdout.strip()
+    except Exception:
+        return ""
 
 
 def remote_script(keychain_password: str, dry_run: bool, platform: str = "iOS",
-                  export_only: bool = False) -> str:
+                  export_only: bool = False, ci_pw: str = "") -> str:
     # The password is quoted for the remote shell and travels only over SSH.
-    # It is exported for archive_upload.sh, which unlocks the login keychain,
+    # It is exported for archive_upload.sh, which unlocks the login keychain
+    # (or falls back to ci.keychain-db when login.keychain-db is out of sync),
     # never re-locks it for the session, and repairs the key partition list.
     steps = f"""set -e
 export HOME={base.Q_HOME} CFFIXED_USER_HOME={base.Q_HOME}
@@ -57,6 +83,7 @@ grep -E 'CURRENT_PROJECT_VERSION|MARKETING_VERSION' DuckStudio/project.yml
         return steps + "cd DuckStudio && xcodegen generate && echo DRY-RUN-OK\n"
     return steps + (
         f"export KEYCHAIN_PASSWORD={shlex.quote(keychain_password)}\n"
+        + (f"export CI_KEYCHAIN_PASSWORD={shlex.quote(ci_pw)}\n" if ci_pw else "")
         + ("export EXPORT_ONLY=1\n" if export_only else "")
         + f"bash scripts/archive_upload.sh {KEY_ID} {ISSUER_ID} {platform}\n"
     )
@@ -87,6 +114,7 @@ def main() -> int:
     print(f"source: {source} ({source.stat().st_size // 1024} KB, HEAD {head})")
 
     secret = base.password()
+    ci_pw = ci_keychain_password()
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     client.connect(base.HOST, username=base.USER, password=secret,
@@ -101,7 +129,7 @@ def main() -> int:
     channel = transport.open_session()
     channel.exec_command(remote_script(secret, args.dry_run,
                                        {"ios": "iOS", "macos": "macOS"}[args.platform],
-                                       args.export_only))
+                                       args.export_only, ci_pw))
     while True:
         if channel.recv_ready():
             sys.stdout.write(channel.recv(65536).decode(errors="replace"))
