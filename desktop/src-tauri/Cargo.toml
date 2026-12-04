@@ -1,6 +1,6 @@
 [package]
 name = "microduck-studio"
-version = "0.1.0"
+version = "0.2.0"
 description = "Microduck Studio for Windows and Linux: the practice duck, poses, motions and chat"
 authors = ["Craig Merry"]
 license = "MIT"

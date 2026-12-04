@@ -115,13 +115,20 @@ struct PlayView: View {
                     }
                     .pickerStyle(.menu)
                     .frame(minHeight: DesignMetric.minimumTarget)
+                    Button(model.session.mode == .talk ? EmpathyWords.driveShortcut : EmpathyWords.talkShortcut) {
+                        model.setMode(model.session.mode == .talk ? .help : .talk)
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(minHeight: DesignMetric.minimumTarget)
                     Spacer(minLength: 0)
                     if let label = model.confirmLabel {
                         Button(label) { model.confirm() }
                             .buttonStyle(.primaryAction)
                     }
-                    Button(PlayWords.clear) { model.session.clear() }
-                        .buttonStyle(.bordered)
+                    if model.session.mode != .help && model.session.mode != .talk {
+                        Button(PlayWords.clear) { model.session.clear() }
+                            .buttonStyle(.bordered)
+                    }
                 }
                 modeExtras
                 Text(model.session.mode.hint(tap: model.tapWord, ar: model.venue == .ar))
@@ -203,12 +210,19 @@ struct PlayView: View {
                     }
                 }
             }
-            Picker(DuckReacts.levelTitle, selection: Binding(
-                get: { model.talk.reactLevel },
-                set: { model.talk.reactLevel = $0 })) {
-                ForEach(DuckReacts.Level.allCases, id: \.self) { Text($0.words).tag($0) }
+            HStack(spacing: Theme.spacing(.tight)) {
+                Picker(DuckReacts.levelTitle, selection: Binding(
+                    get: { model.talk.reactLevel },
+                    set: { model.talk.reactLevel = $0 })) {
+                    ForEach(DuckReacts.Level.allCases, id: \.self) { Text($0.words).tag($0) }
+                }
+                .pickerStyle(.menu)
+                Spacer(minLength: 0)
+                if model.reacting {
+                    Button(PlayWords.cancel) { model.cancelReaction() }
+                        .buttonStyle(.bordered)
+                }
             }
-            .pickerStyle(.menu)
             if model.needsGo {
                 Button(PlayWords.go) { model.goReaction() }
                     .buttonStyle(.primaryActionMoves)

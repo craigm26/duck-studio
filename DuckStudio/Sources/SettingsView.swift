@@ -31,6 +31,8 @@ struct SettingsView: View {
     /// screen offered it — so un-forcing dark made dark UNREACHABLE rather
     /// than optional. This is the writer.
     @AppStorage(Theme.appearanceKey) private var appearance = Theme.defaultAppearance.rawValue
+    @AppStorage(EmpathyExpressiveness.storageKey) private var empathyExpressiveness =
+        EmpathyExpressiveness.standard.rawValue
     @ObservedObject var models: EndpointStore
     @ObservedObject var benches: BenchStore
 
@@ -113,6 +115,26 @@ struct SettingsView: View {
                 }
             } header: {
                 SectionHeading(text: "Detail")
+            }
+            .listRowBackground(Theme.surfacePrimary)
+
+            Section {
+                Picker(EmpathyWords.pickerTitle, selection: $empathyExpressiveness) {
+                    ForEach(EmpathyExpressiveness.allCases, id: \.rawValue) { choice in
+                        Text(choice.title).tag(choice.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+                Text(EmpathyExpressiveness(stored: empathyExpressiveness).detail)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } header: {
+                SectionHeading(text: EmpathyWords.sectionHeading)
+            } footer: {
+                Text(EmpathyWords.footer)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .listRowBackground(Theme.surfacePrimary)
 

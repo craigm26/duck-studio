@@ -150,5 +150,16 @@
   .fb.w { left: 0; top: 55px; } .fb.e { right: 0; top: 55px; }
   .letter { font-size: 24px; font-weight: 900; line-height: 1; }
   .what { font-size: 10px; font-weight: 800; line-height: 1.1; max-width: 64px; white-space: normal; text-align: center; }
-  @media (max-width: 1100px) { .middle { display: none; } }
+  @media (max-width: 1160px) {
+    .controls { padding: 14px 16px 36px; gap: 10px; }
+    .pad { width: 128px; height: 128px; }
+    .knob { width: 46px; height: 46px; }
+    .face { width: 176px; height: 162px; }
+    .fb { width: 64px; height: 64px; }
+    .fb.n { left: 56px; top: 0; } .fb.s { left: 56px; bottom: 2px; }
+    .fb.w { left: 0; top: 48px; } .fb.e { right: 0; top: 48px; }
+    .letter { font-size: 20px; }
+    .what { font-size: 9px; max-width: 54px; }
+  }
+  @media (max-width: 760px) { .middle { display: none; } }
 </style>

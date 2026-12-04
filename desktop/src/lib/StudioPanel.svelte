@@ -42,9 +42,9 @@
       {/each}
     </div>
 
-    <h2 class="section-title">On the iPhone for now</h2>
+    <h2 class="section-title">On the iPhone and Mac for now</h2>
     <div class="card later">
-      <p class="small secondary">Training, evaluations, games, AR, the camera and Talk to your duck are in the iPhone and Mac app. They come here one at a time.</p>
+      <p class="small secondary">Training, evaluations, AR and live robot camera are in the iPhone and Mac app. Play modes and Talk run right here on the practice duck.</p>
     </div>
 
     <h2 class="section-title">App</h2>
