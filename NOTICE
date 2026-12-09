@@ -1,0 +1,27 @@
+Microduck Studio
+Copyright 2026 Craig Merry
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Microduck Studio is not made by, endorsed by, or affiliated with Pollen
+Robotics.
+
+This product includes material from the following projects.
+
+pollen-robotics/microduck and pollen-robotics/microduck_rl
+  Apache License, Version 2.0. Copyright Pollen Robotics.
+  The nine bundled policy networks, the observation layout, the control
+  constants and the MuJoCo model of the Microduck.
+
+Vottivott/microduck-playground, at commit c1ba96f
+  Apache License, Version 2.0. Copyright 2026 Hannes von Essen / Vottivott.
+  The MicroDock scoot networks (scoot_dock.onnx, scoot_undock.onnx) and the
+  Dock routine's steps, from hardware/microdock-v2/. Trained and tested in
+  simulation only. See that repository's NOTICE.
+
+AprilRobotics/apriltag, vendored in StudioKit/Sources/CAprilTag
+  BSD 2-Clause License. Copyright (C) 2013-2016, The Regents of The
+  University of Michigan. See StudioKit/Sources/CAprilTag/LICENSE.md.
+
+Swift packages the app links are listed with their licenses in their own
+repositories, as resolved in the project's Package.resolved.

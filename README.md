@@ -664,5 +664,5 @@ inspect-robots' EvalLog v1 (`robocurve/inspect-robots`, MIT), deliberately, so
 that their library can read what this phone writes. See **Formal evaluations,
 and the one format here that is not ours** above.
 
-A top-level `NOTICE` file carrying the Apache-2.0 attribution is still owed and
-is not in the tree; it is required before the first App Store submission.
+The Apache-2.0 attribution for all of the above is in the top-level `NOTICE`
+file.
