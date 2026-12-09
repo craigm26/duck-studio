@@ -413,6 +413,8 @@ struct DriveView: View {
     @StateObject private var ask = AskTheDuck()
     /// The mic on Tell and Ask the duck.
     @StateObject private var listener = DuckListener()
+    /// Driving with the face: the front TrueDepth camera as a third pair of thumbs (`HandsFreeDrive`).
+    @StateObject private var handsFree = HandsFreeFace()
     /// What an Auto plan is doing and when it started, for the one status line while it runs.
     @State private var autoWhat: String?
     @State private var autoStarted: Date?
@@ -483,8 +485,13 @@ struct DriveView: View {
     /// a tester can put a thumb on the glass without unpairing anything — and
     /// the physical sticks only take over once they leave centre, so a resting
     /// controller does not pin the on-screen pads to zero.
+    ///
+    /// HANDS-FREE IS THE LAST OF THE THREE: a pad or a thumb off centre wins over a face, so a
+    /// helper can always take the duck back with a touch.
     private var rawSticks: DuckDrive.Sticks {
-        pad.sticks == .centred ? touchSticks : pad.sticks
+        if pad.sticks != .centred { return pad.sticks }
+        if touchSticks != .centred { return touchSticks }
+        return handsFree.sticks
     }
 
     /// The sticks that drive: centred while the gate waits for the finger to lift after a
@@ -565,7 +572,12 @@ struct DriveView: View {
         .onChange(of: cameraDoor) { _, _ in
             venue = DriveVenue.coerce(venue, camera: cameraDoor)
         }
+        // HANDS-FREE IS A DRIVE INPUT: Tell and Auto close the camera.
+        .onChange(of: arbiter.mode) { _, now in if now != .drive { handsFree.turnOff() } }
         .onChange(of: venue) { was, now in
+            // THE CAMERA IS SHARED WITH "YOUR FLOOR", and a face that was steering the practice duck
+            // is not the real duck's first command: every venue change ends hands-free.
+            handsFree.turnOff()
             entered(from: was, to: now)
             router.playVenue = now
         }
@@ -659,6 +671,8 @@ struct DriveView: View {
             // THE PAD'S PRESSES GO THROUGH THE SAME DOOR as the on-screen ones.
             pad.onPress = { control in Task { await press(control) } }
             pad.begin()
+            // A WIDE-OPEN MOUTH IS THE SAME STOP AS THE DISC.
+            handsFree.onStop = { stopNow() }
             // WARMED BEFORE THE FIRST LIMIT, NOT AT IT. The taptic engine spins
             // up on demand and the first tap of a session arrives after the
             // thing it is about — which teaches the person that the buzz and
@@ -675,6 +689,7 @@ struct DriveView: View {
         .onDisappear {
             pad.stop()
             voice.stop()
+            handsFree.turnOff()
             // AND THE CAMERA, which is a session iOS keeps running for a
             // screen nobody is looking at until it is told otherwise.
             if mimicking { stopMimic() }
@@ -1443,6 +1458,8 @@ struct DriveView: View {
             // A THUMB THE SYSTEM TOOK AWAY IS NOT THE NEXT COMMAND: a pulled-down shade or a call
             // can end the touch with no `onEnded`. `onChange(of: sticks)` then lets a real duck go.
             if phase != .active { touchSticks = .centred }
+            // THE FRONT CAMERA CLOSES WITH THE SCREEN, and driving again is a fresh eyebrow raise.
+            if phase != .active { handsFree.turnOff() }
             if phase == .background {
                 ask.cancelPreview()
                 _ = arbiter.handle(.background, at: Date())
@@ -2039,6 +2056,9 @@ struct DriveView: View {
                                           available: Double(glass.height))))
                         }
                     case .drive:
+                        if let line = handsFree.line ?? handsFree.refusal {
+                            HandsFreeStatus(line: line, driving: handsFree.phase == .driving)
+                        }
                         padDeck(compact: true)
                         sheetsRow
                     }
@@ -2305,7 +2325,21 @@ struct DriveView: View {
             onSound: { triggerSound($0) },
             onWorlds: { shelf = .worlds },
             onMoves: { shelf = .moves },
-            onMore: { shelf = .more })
+            onMore: { shelf = .more },
+            // OFFERED WHERE IT WORKS: a phone with the TrueDepth camera, in Drive, and not on
+            // "Your floor", which is using the camera.
+            handsFree: HandsFreeFace.isSupported && arbiter.mode == .drive && venue != .ar
+                ? PlaySheetsBar.HandsFreeChip(on: handsFree.isOn, toggle: toggleHandsFree)
+                : nil)
+    }
+
+    /// The Hands-free chip: on waits for the eyebrows; off closes the camera and centres the sticks.
+    @MainActor private func toggleHandsFree() {
+        if handsFree.isOn {
+            handsFree.turnOff()
+        } else {
+            handsFree.turnOn(duck: venue == .real ? .real : .sim)
+        }
     }
 
     @MainActor private func triggerSound(_ sound: DuckSound) {
@@ -4577,6 +4611,8 @@ struct DriveView: View {
     /// Escape, the magic tap and a heard "stop" all come here, so none of them is one main-actor
     /// hop late.
     @MainActor private func stopNow() {
+        // A FACE THAT WAS DRIVING WAITS FOR THE EYEBROWS AGAIN, whichever Stop this was.
+        handsFree.pause()
         latchStop()
         Task { await finishStop() }
     }
@@ -5144,17 +5180,30 @@ private struct PlayQuackChip: View {
 
 /// Compact bottom utility bar on Play: instant Quack, World picker, Moves and More.
 private struct PlaySheetsBar: View {
+    struct HandsFreeChip {
+        let on: Bool
+        let toggle: () -> Void
+    }
+
     let showWorlds: Bool
     let worldsHighlighted: Bool
     let onSound: (DuckSound) -> Void
     let onWorlds: () -> Void
     let onMoves: () -> Void
     let onMore: () -> Void
+    var handsFree: HandsFreeChip? = nil
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.spacing(.hairline)) {
                 PlayQuackChip(onSound: onSound)
+                if let handsFree {
+                    PlayChipButton(title: HandsFreeDrive.Words.chip,
+                                   symbol: "face.smiling",
+                                   on: handsFree.on,
+                                   action: handsFree.toggle)
+                        .accessibilityHint(Text(HandsFreeDrive.Words.chipHint))
+                }
                 if showWorlds {
                     PlayChipButton(title: ControllerWords.worldsChip,
                                    symbol: "paintpalette.fill",
@@ -5173,6 +5222,31 @@ private struct PlaySheetsBar: View {
             }
             .padding(.horizontal, Theme.spacing(.hairline))
         }
+    }
+}
+
+/// Hands-free's one line, over the pad: what the face is doing now and how to stop.
+///
+/// TWO LINES AT MOST, so it stays a strip and not a card over the duck.
+private struct HandsFreeStatus: View {
+    let line: String
+    let driving: Bool
+
+    var body: some View {
+        Label {
+            Text(line)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: driving ? "face.smiling.inverse" : "face.smiling")
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Theme.textPrimary)
+        .padding(.horizontal, Theme.spacing(.snug))
+        .padding(.vertical, Theme.spacing(.hairline))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.thinMaterial, in: Capsule())
+        .accessibilityElement(children: .combine)
     }
 }
 

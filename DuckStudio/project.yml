@@ -235,7 +235,7 @@ targets:
         # a Lab mode on their floor. There is no compile-time gate that can see
         # this: it is a runtime plist check, so `swiftc -parse`, `swift test`
         # and a clean `xcodebuild` all pass while the binary is unusable.
-        NSCameraUsageDescription: "Microduck Studio uses the camera in four places: to find your floor when you choose 'Your floor', so a duck can be drawn at real size on it; in Room capture, which scans the room around you; in Mimic, which reads where your joints are so the duck on the screen can stand the way you stand; and to read the setup code QR label on your duck when you choose to scan it. No image is recorded, stored, or transmitted. Every other mode works on a rendered stage with the camera off."
+        NSCameraUsageDescription: "Microduck Studio uses the camera in five places: to find your floor when you choose 'Your floor', so a duck can be drawn at real size on it; in Room capture, which scans the room around you; in Mimic, which reads where your joints are so the duck on the screen can stand the way you stand; in Hands-free on Play, where the front TrueDepth camera reads which way your head points and when you raise your eyebrows or open your mouth, so you can steer and stop the duck without touching the screen; and to read the setup code QR label on your duck when you choose to scan it. No image is recorded, stored, or transmitted. Every other mode works on a rendered stage with the camera off."
         # THE BENCH IS ON YOUR NETWORK, WHICH iOS TREATS AS PRIVATE. A plain
         # request to an RFC1918 or `.local` address needs this key from iOS 14
         # on, and `DuckBench` refuses to send anywhere else — see its `Address`
