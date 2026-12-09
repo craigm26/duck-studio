@@ -48,6 +48,9 @@ fi
 # `ci.keychain-db` (documented in ios-certificates/opencastor-ci/README.md),
 # archiving unsigned and signing during `-exportArchive` with the Apple
 # Distribution identity inside `ci.keychain-db`.
+# EXPANDED AS ${ARCHIVE_SIGN_FLAGS[@]+...} BELOW: macOS ships bash 3.2, where an empty array
+# under `set -u` is "unbound" and kills the script before it archives (build 116's first try,
+# when the login keychain unlocked and nothing was added).
 ARCHIVE_SIGN_FLAGS=()
 if [ -n "${KEYCHAIN_PASSWORD:-}" ] && security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$HOME/Library/Keychains/login.keychain-db" 2>/dev/null; then
   # Unlocking is not enough on a long run: the keychain auto-locks on its own
@@ -99,7 +102,7 @@ xcodebuild archive \
   -scheme DuckStudio \
   -destination "generic/platform=$PLATFORM" \
   -archivePath "$ARCHIVE" \
-  "${ARCHIVE_SIGN_FLAGS[@]}" \
+  ${ARCHIVE_SIGN_FLAGS[@]+"${ARCHIVE_SIGN_FLAGS[@]}"} \
   -allowProvisioningUpdates \
   -authenticationKeyPath "$KEY_PATH" \
   -authenticationKeyID "$KEY_ID" \
