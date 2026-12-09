@@ -271,7 +271,7 @@ final class CameraAvailabilityTests: XCTestCase {
                                           deviceSupportsWorldTracking: true)
         XCTAssertEqual(stripped.refusal(for: .mimic), missingKey + " " + mimic + " " + itIsABug)
         XCTAssertFalse(CameraAvailability.Dependent.mimic.needsWorldTracking)
-        for dependent in CameraAvailability.Dependent.allCases where dependent != .mimic {
+        for dependent in CameraAvailability.Dependent.allCases where dependent != .mimic && dependent != .handsFree {
             XCTAssertTrue(dependent.needsWorldTracking, dependent.rawValue)
         }
     }

@@ -27,6 +27,10 @@ Usage:
     python3 scripts/mac_compile_check.py --worktree  # build the working tree,
                                                      # uncommitted changes and all
     python3 scripts/mac_compile_check.py --worktree --platform macos --launch
+    python3 scripts/mac_compile_check.py --worktree --platform visionos
+                                                     # the Vision Pro slice, once
+                                                     # project.yml lists visionOS
+                                                     # (docs/plans/vision-pro.md)
                                                      # and then run the built Mac
                                                      # app headless for 15 s
 """
@@ -259,7 +263,7 @@ def main() -> int:
     # THE SAME TARGET, TWO DESTINATIONS. Since 2026-09-30 the app target lists
     # macOS as a supported destination; `--platform macos` compiles that slice.
     # The default stays iOS so every existing caller keeps gating what ships.
-    parser.add_argument("--platform", choices=["ios", "macos"], default="ios",
+    parser.add_argument("--platform", choices=["ios", "macos", "visionos"], default="ios",
                         help="which destination to compile (default: ios)")
     # A conformance failure says only "does not conform"; the reason is in the
     # `note:` lines under it, which the default filter drops.
@@ -273,7 +277,8 @@ def main() -> int:
         parser.error("--launch runs the Mac app, so it needs --platform macos")
     remote_build = (REMOTE_BUILD
         .replace("__LAUNCH__", REMOTE_LAUNCH if args.launch else "")
-        .replace("__PLATFORM__", {"ios": "iOS", "macos": "macOS"}[args.platform])
+        .replace("__PLATFORM__", {"ios": "iOS", "macos": "macOS",
+                                   "visionos": "visionOS"}[args.platform])
         .replace("__GREP__", r"error:|note:|warning: [A-Z]|\*\* BUILD" if args.notes
                  else r"error:|warning: [A-Z]|\*\* BUILD")
         .replace("__TAIL__", "400" if args.notes else "60"))

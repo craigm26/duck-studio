@@ -83,6 +83,10 @@ public struct CameraAvailability: Equatable, Sendable {
         /// also has two other doors — a video and a YouTube clip — which stay
         /// open when this one shuts.
         case mimic
+        /// Hands-free driving, which reads the face through the front TrueDepth camera. Like
+        /// Mimic it needs the camera and not world tracking; whether the phone HAS a TrueDepth
+        /// camera is asked on the app side, where ARKit can answer it.
+        case handsFree
 
         /// Whether the dependent needs ARKit's world tracking, or only the
         /// camera. The device blocker applies to the first kind alone; a
@@ -91,7 +95,7 @@ public struct CameraAvailability: Equatable, Sendable {
         public var needsWorldTracking: Bool {
             switch self {
             case .venue, .followMe, .roomCapture: return true
-            case .mimic: return false
+            case .mimic, .handsFree: return false
             }
         }
 
@@ -109,6 +113,7 @@ public struct CameraAvailability: Equatable, Sendable {
             case .followMe: return "Follow me cannot start"
             case .roomCapture: return "Room capture cannot start"
             case .mimic: return "Mimic cannot use the camera"
+            case .handsFree: return "Hands-free cannot use the camera"
             }
         }
     }
@@ -236,6 +241,8 @@ public struct CameraAvailability: Equatable, Sendable {
             return "Room capture is off entirely. It has no stage either, and nothing to measure without a camera — what it writes out is the floor and the furniture ARKit found in the room you are standing in."
         case .mimic:
             return "The camera door of Mimic is shut, so the duck cannot follow a person in the room. A video on this phone and a YouTube clip are read without the camera and still work."
+        case .handsFree:
+            return "Hands-free driving is off, because it reads your face through the front camera. The sticks, a game controller and Tell still drive the duck."
         }
     }
 
