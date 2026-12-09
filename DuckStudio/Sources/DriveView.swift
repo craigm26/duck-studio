@@ -415,6 +415,8 @@ struct DriveView: View {
     @StateObject private var listener = DuckListener()
     /// Driving with the face: the front TrueDepth camera as a third pair of thumbs (`HandsFreeDrive`).
     @StateObject private var handsFree = HandsFreeFace()
+    /// The sheet that teaches Hands-free a stop sign (`Signs`).
+    @State private var teachingSign = false
     /// What an Auto plan is doing and when it started, for the one status line while it runs.
     @State private var autoWhat: String?
     @State private var autoStarted: Date?
@@ -2056,8 +2058,13 @@ struct DriveView: View {
                                           available: Double(glass.height))))
                         }
                     case .drive:
-                        if let line = handsFree.line ?? handsFree.refusal {
-                            HandsFreeStatus(line: line, driving: handsFree.phase == .driving)
+                        if let line = (handsFree.phase == .driving ? nil : handsFree.signNote)
+                            ?? handsFree.line ?? handsFree.refusal {
+                            HandsFreeStatus(line: line, driving: handsFree.phase == .driving,
+                                            teach: handsFree.phase == .waiting
+                                                ? { teachingSign = true } : nil,
+                                            taught: handsFree.hasStopSign)
+                                .sheet(isPresented: $teachingSign) { SignTeachSheet(face: handsFree).stopPill() }
                         }
                         padDeck(compact: true)
                         sheetsRow
@@ -5231,14 +5238,31 @@ private struct PlaySheetsBar: View {
 private struct HandsFreeStatus: View {
     let line: String
     let driving: Bool
+    /// Opens the stop-sign teaching sheet; nil while driving.
+    var teach: (() -> Void)? = nil
+    /// Whether a stop sign is already taught.
+    var taught = false
 
     var body: some View {
-        Label {
-            Text(line)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: driving ? "face.smiling.inverse" : "face.smiling")
+        HStack(spacing: Theme.spacing(.tight)) {
+            Label {
+                Text(line)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: driving ? "face.smiling.inverse" : "face.smiling")
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            if let teach {
+                Button(action: teach) {
+                    Image(systemName: taught ? "hand.raised.fill" : "hand.raised")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(taught ? Signs.Words.reteach : Signs.Words.teach))
+                .accessibilityHint(Text(Signs.Words.teachHint))
+                .help(Text(taught ? Signs.Words.reteach : Signs.Words.teach))
+            }
         }
         .font(.footnote.weight(.semibold))
         .foregroundStyle(Theme.textPrimary)
@@ -5246,7 +5270,6 @@ private struct HandsFreeStatus: View {
         .padding(.vertical, Theme.spacing(.hairline))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.thinMaterial, in: Capsule())
-        .accessibilityElement(children: .combine)
     }
 }
 
