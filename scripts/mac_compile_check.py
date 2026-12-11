@@ -143,16 +143,52 @@ def password() -> str:
 # repository is worse than one that does not run, because it answers.
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
+# THE BUILD OVERLAY (docs/build-overlay.md). A private checkout beside this one
+# adds sources and a package to the app target. It is not in this repository,
+# and this repository builds without it. When the checkout is there, its
+# committed `Overlay/` and `project.overlay.yml` are added to the tarball under
+# DuckStudio/, and the Mac generates the project from the overlay spec.
+OVERLAY = pathlib.Path(os.environ.get("DUCK_OVERLAY", REPO.parent / "duck-studio-private"))
 
-def tarball(worktree: bool) -> pathlib.Path:
+
+def overlay_present() -> bool:
+    return (OVERLAY / "project.overlay.yml").is_file() and (OVERLAY / "Overlay").is_dir()
+
+
+def add_overlay(archive: tarfile.TarFile, worktree: bool) -> None:
+    """Put the overlay's files into the source tarball under DuckStudio/."""
+    if worktree:
+        names = ["project.overlay.yml"] + sorted(
+            str(f.relative_to(OVERLAY)) for f in (OVERLAY / "Overlay").rglob("*") if f.is_file())
+        for name in names:
+            archive.add(OVERLAY / name, arcname=f"DuckStudio/{name}")
+        return
+    # HEAD of the overlay, like HEAD of this repository: an uncommitted overlay
+    # edit must not reach a build that says it is a commit.
+    import io
+    out = subprocess.run(["git", "archive", "--format=tar", "HEAD", "project.overlay.yml", "Overlay"],
+                         cwd=OVERLAY, capture_output=True, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(out)) as inner:
+        for member in inner.getmembers():
+            if not member.isfile():
+                continue
+            member_file = inner.extractfile(member)
+            member.name = f"DuckStudio/{member.name}"
+            archive.addfile(member, member_file)
+
+
+def tarball(worktree: bool, overlay: bool = False) -> pathlib.Path:
     path = pathlib.Path(tempfile.gettempdir()) / "duck-studio-src.tgz"
     if not worktree:
-        with open(path, "wb") as handle:
-            git = subprocess.Popen(["git", "archive", "--format=tar", "HEAD"],
-                                   cwd=REPO, stdout=subprocess.PIPE)
-            gzip = subprocess.Popen(["gzip", "-9"], stdin=git.stdout, stdout=handle)
-            git.stdout.close()
-            gzip.communicate()
+        plain = path.with_suffix(".tar")
+        with open(plain, "wb") as handle:
+            subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=REPO, stdout=handle, check=True)
+        if overlay:
+            with tarfile.open(plain, "a") as archive:
+                add_overlay(archive, worktree=False)
+        with open(plain, "rb") as source, open(path, "wb") as handle:
+            subprocess.run(["gzip", "-9"], stdin=source, stdout=handle, check=True)
+        plain.unlink()
         return path
     root = pathlib.Path(
         subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=REPO,
@@ -164,6 +200,8 @@ def tarball(worktree: bool) -> pathlib.Path:
                 continue
             if item.is_file() or item.is_symlink():
                 archive.add(item, arcname=str(rel))
+        if overlay:
+            add_overlay(archive, worktree=True)
     return path
 
 
@@ -187,7 +225,13 @@ rm -rf {Q_SRC} && mkdir -p {Q_SRC}
 tar xzf {Q_HOME}/duck-studio-src.tgz -C {Q_SRC}
 cd {Q_SRC}/DuckStudio
 xcodegen --version
-xcodegen generate >/dev/null
+if [ -f project.overlay.yml ]; then
+  echo "overlay: on (project.overlay.yml)"
+  xcodegen generate --spec project.overlay.yml >/dev/null
+else
+  echo "overlay: off"
+  xcodegen generate >/dev/null
+fi
 set -o pipefail
 xcodebuild -project DuckStudio.xcodeproj -scheme DuckStudio \
     -destination 'generic/platform=__PLATFORM__' -configuration Release \
@@ -310,6 +354,8 @@ def main() -> int:
     parser.add_argument("--notes", action="store_true",
                         help="keep compiler note: lines (and a longer tail)")
     # Start the built Mac app headless for 15 s after a green build (macOS only).
+    parser.add_argument("--no-overlay", action="store_true",
+                        help="build this repository alone, without the private overlay beside it")
     parser.add_argument("--launch", action="store_true",
                         help="after a green macOS build, run the app binary 15 s and report whether it crashed")
     args = parser.parse_args()
@@ -329,9 +375,11 @@ def main() -> int:
     except ImportError:
         sys.exit("pip install --break-system-packages paramiko")
 
-    source = tarball(args.worktree)
+    overlay = overlay_present() and not args.no_overlay
+    source = tarball(args.worktree, overlay=overlay)
     print(f"source: {source} ({source.stat().st_size // 1024} KB, "
-          f"{'working tree' if args.worktree else 'HEAD'})")
+          f"{'working tree' if args.worktree else 'HEAD'}, "
+          f"overlay {'on: ' + str(OVERLAY) if overlay else 'off'})")
 
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())

@@ -45,6 +45,11 @@ final class TalkToDuckSession: ObservableObject {
     /// would make the gate cut the run.
     private var ran: [DuckDecision] = []
     private var pendingReaction: (said: String, heardBy: PlannerInfo, pick: DuckReacts.Pick, act: DuckReacts.Act)?
+    /// The gate's answer for a reaction it passed, kept while the step waits for a signed
+    /// approval (`PlanApproval`). Nil for a reaction the gate itself held for Go.
+    private var passedCheck: DuckEnvelopeGate.DecisionCheck?
+    /// The signed approval for the waiting step, once the person gave it.
+    private var receipt: PlanApprovalReceipt?
     private var gate = DuckEnvelopeGate()
     private var started = Date()
     private var exploreGone = false
@@ -208,10 +213,38 @@ final class TalkToDuckSession: ObservableObject {
                 countDown(DuckReacts.preview(pick, act), needsTap: DuckReacts.needsTap(check.confirmations))
                 return
             }
+            if approvalWanted, check.verdict == .pass || check.verdict == .clamped {
+                // The gate passed it, and the person asked to approve every practice step.
+                pendingReaction = (said, by, pick, act)
+                passedCheck = check
+                countDown(DuckReacts.preview(pick, act), needsTap: true)
+                return
+            }
             settle(check, said: said, by: by, pick: pick, act: act)
         } catch {
             phase = .said(DuckReacts.held)
         }
+    }
+
+    // MARK: - a signed approval (the practice duck only)
+
+    /// True when a practice step waits for the approver's card instead of Go or the countdown.
+    var approvalWanted: Bool { isPractice && PlanApproval.isOn }
+
+    /// The waiting step, for the approver's card. Nil when nothing waits or approval is off.
+    var approvalRequest: PlanApprovalRequest? {
+        guard approvalWanted, case .preview(let line, _) = phase, let r = pendingReaction else { return nil }
+        return PlanApprovalRequest(goal: line, said: r.said, steps: [DuckReacts.line(r.pick, r.act)],
+                                   chosenBy: r.heardBy.id, modelVersion: r.heardBy.modelVersion,
+                                   chosenByModel: r.pick.by != DuckReacts.rulesProvider,
+                                   confidence: r.pick.sureness.confidence)
+    }
+
+    /// The approver's card answered. A receipt runs the step; nil cancels it.
+    func approved(_ given: PlanApprovalReceipt?) async {
+        guard let given else { cancel(); return }
+        receipt = given
+        await go()
     }
 
     private func settle(_ check: DuckEnvelopeGate.DecisionCheck, said: String, by: PlannerInfo,
@@ -303,6 +336,8 @@ final class TalkToDuckSession: ObservableObject {
 
     /// The Go card: a countdown that goes by itself, or a wait for Go.
     private func countDown(_ line: String, needsTap: Bool) {
+        // With a signed approval asked for, nothing goes by itself.
+        let needsTap = needsTap || (approvalWanted && pendingReaction != nil)
         phase = .preview(line: line, needsTap: needsTap)
         countdown?.cancel()
         guard !needsTap else { return }
@@ -315,8 +350,15 @@ final class TalkToDuckSession: ObservableObject {
 
     func go() async {
         countdown?.cancel()
+        // A practice step that waits for a signed approval runs only with its receipt.
+        if approvalWanted, pendingReaction != nil, receipt == nil { return }
         if let r = pendingReaction, case .preview = phase {
             pendingReaction = nil
+            if let check = passedCheck {
+                passedCheck = nil
+                settle(check, said: r.said, by: r.heardBy, pick: r.pick, act: r.act)
+                return
+            }
             let decided = Decided(decision: DuckReacts.decision(r.act, for: r.pick.reaction), why: r.said,
                                   confidence: r.pick.sureness.confidence, provider: r.heardBy, latency: .zero)
             guard let check = try? gate.confirm(decided, at: t) else { phase = .said(DuckReacts.held); return }
@@ -343,6 +385,8 @@ final class TalkToDuckSession: ObservableObject {
         }
         pending = nil
         pendingReaction = nil
+        passedCheck = nil
+        receipt = nil
         phase = .idle
     }
 
@@ -391,7 +435,10 @@ final class TalkToDuckSession: ObservableObject {
     /// A reaction's line in the log: ask "react", the reaction's name, and what the duck did.
     private func recordReaction(_ said: String, by: String, pick: DuckReacts.Pick, act: DuckReacts.Act?,
                                 outcome: TalkToDuck.Outcome, rule: String?, answer: String? = nil) {
-        let did = [act?.logWord, pick.sureness.rawValue, answer].compactMap { $0 }.joined(separator: " ")
+        // A signed approval is written beside the step it approved, once.
+        let signed = outcome == .ran ? receipt?.logWords : nil
+        receipt = nil
+        let did = [act?.logWord, pick.sureness.rawValue, answer, signed].compactMap { $0 }.joined(separator: " ")
         write(HouseLog.Entry(at: Date(), said: said, heardBy: by, ask: "react", name: pick.reaction.rawValue,
                              verdict: outcome.rawValue, rule: rule, answer: did))
     }
@@ -505,6 +552,7 @@ struct TalkToDuckCard: View {
                         ForEach(DuckReacts.Level.allCases, id: \.self) { Text($0.words).tag($0) }
                     }
                     Text(DuckReacts.levelSaid).font(.caption).foregroundStyle(Theme.textSecondary)
+                    if session.isPractice, let approver = PlanApproval.approver { approver.settingsRow() }
                     Text("Everything here stays on this phone. Each step is written to a signed log that only this phone holds.")
                         .font(.caption).foregroundStyle(Theme.textSecondary)
                     Button("Export the log") { exported = try? session.exportLog() }.font(.footnote)
@@ -530,10 +578,14 @@ struct TalkToDuckCard: View {
         case .preview(let line, let needsTap):
             VStack(spacing: 10) {
                 Text(line).font(.title2.bold()).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.center)
+                if let request = session.approvalRequest, let approver = PlanApproval.approver {
+                    approver.card(for: request) { receipt in Task { await session.approved(receipt) } }
+                } else {
                 HStack {
                     Button(TalkToDuck.cancel) { session.cancel() }.buttonStyle(.bordered)
                     Button(needsTap ? TalkToDuck.go : "\(TalkToDuck.go)…") { Task { await session.go() } }
                         .buttonStyle(.primaryAction)
+                }
                 }
             }
             .frame(maxWidth: .infinity)

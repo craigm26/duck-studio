@@ -80,7 +80,9 @@ cd {base.Q_SRC}
 grep -E 'CURRENT_PROJECT_VERSION|MARKETING_VERSION' DuckStudio/project.yml
 """
     if dry_run:
-        return steps + "cd DuckStudio && xcodegen generate && echo DRY-RUN-OK\n"
+        return steps + ("cd DuckStudio && if [ -f project.overlay.yml ]; then echo 'overlay: on';"
+                        " xcodegen generate --spec project.overlay.yml; else echo 'overlay: off';"
+                        " xcodegen generate; fi && echo DRY-RUN-OK\n")
     return steps + (
         f"export KEYCHAIN_PASSWORD={shlex.quote(keychain_password)}\n"
         + (f"export CI_KEYCHAIN_PASSWORD={shlex.quote(ci_pw)}\n" if ci_pw else "")
@@ -100,6 +102,8 @@ def main() -> int:
     # before spending one of the day's uploads on it.
     parser.add_argument("--export-only", action="store_true",
                         help="archive, sign and export locally; do not upload")
+    parser.add_argument("--no-overlay", action="store_true",
+                        help="archive this repository alone, without the private overlay beside it")
     args = parser.parse_args()
 
     dirty = subprocess.run(["git", "status", "--porcelain"], cwd=base.REPO,
@@ -109,9 +113,22 @@ def main() -> int:
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=base.REPO,
                           capture_output=True, text=True, check=True).stdout.strip()
 
+    # The private build overlay (docs/build-overlay.md): one commit too, and
+    # said out loud, so nobody ships a build without knowing which it is.
+    overlay = base.overlay_present() and not args.no_overlay
+    overlay_head = ""
+    if overlay:
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=base.OVERLAY,
+                               capture_output=True, text=True, check=True).stdout.strip()
+        if dirty:
+            sys.exit("the overlay tree is dirty — commit it first:\n" + dirty)
+        overlay_head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=base.OVERLAY,
+                                      capture_output=True, text=True, check=True).stdout.strip()
+
     import paramiko
-    source = base.tarball(worktree=False)
-    print(f"source: {source} ({source.stat().st_size // 1024} KB, HEAD {head})")
+    source = base.tarball(worktree=False, overlay=overlay)
+    print(f"source: {source} ({source.stat().st_size // 1024} KB, HEAD {head}, "
+          f"overlay {'on at ' + overlay_head if overlay else 'off'})")
 
     secret = base.password()
     ci_pw = ci_keychain_password()
