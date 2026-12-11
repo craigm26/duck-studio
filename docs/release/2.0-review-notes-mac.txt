@@ -1,0 +1,46 @@
+WHAT THIS APP IS
+
+Microduck Studio is a free app for the Pollen Robotics Microduck, an open-source hobby robot. This is the native Mac version. It drives the robot, and runs a physics simulation of it for people who do not have one. There is no account of its own, no purchase and no demo credential. An optional Sign in with Hugging Face only lists the person's own ducks on Pollen's service.
+
+FINDING YOUR WAY
+
+The window has three tabs: Play, Moves and Studio. The Go menu switches them (Command-1 to Command-3); Go > Duck (Command-D) opens the Duck sheet. On Play, the Escape key also stops the duck.
+
+HOW TO TRY IT WITHOUT A ROBOT
+
+1. On first launch, choose "Not yet, let me practise". Play opens on the practice duck, a MuJoCo physics simulation inside the app.
+2. Play tab, Drive: drag the left stick with the mouse or trackpad. The duck walks. While it moves, the round red button at top right stops it.
+3. Play tab, Tell: type "walk forward" and click Go, or click the "walk forward" tile. The duck walks.
+4. Play tab, Auto, Ask the duck: on a Mac with Apple Intelligence, an on-device model picks from a fixed list of moves. The plan shows with Cancel before anything runs. Without it, simple phrases are still planned with no model.
+5. Moves tab, Routines, Dock: the practice duck sits, scoots back on its seat, rests, scoots out and stands up.
+6. Studio tab, Behaviours: open any bundled policy to see its source and watch it move. With "Show expert tools" on (top of Studio), it also lists what the network reads and outputs.
+7. Studio tab, Make, Mimic a person: allow camera access and stand in front of the camera. The duck on the screen copies your pose.
+
+Moves only a real robot can make (sounds, head aiming, sitting from Play) say so in one sentence on the practice duck. A real duck must be on the same network; "Yes, it's here and on my Wi-Fi" on first launch looks for one.
+
+A Mac has no ARKit or TrueDepth camera, so Room capture and Hands-free are not shown, and "Your floor" is greyed out with the reason.
+
+PERMISSIONS, AND WHY
+
+Camera: only for Mimic (step 7). No camera image is recorded, stored or sent.
+Microphone and speech recognition: only after the person clicks the mic on Tell or Ask the duck. Speech is turned into text on the Mac; nothing is recorded or sent.
+Bluetooth: only to find and pair with a nearby Microduck, ask which software it runs, and, in Room map, switch its exploring on and off.
+Local network: to find the person's own robot or physics bench, and to contact the ones they save. It browses briefly for its bench service at launch and adds nothing without a click.
+Incoming connections: the practice duck's physics page is served to the app on loopback only.
+Files: only files the person picks, to open or export policies, motions and plans.
+
+SIRI AND SHORTCUTS
+
+App Shortcuts: stop, sit, stand and walk the duck, do a move, quack, and tell the duck a short command, such as "Stop the duck in Microduck Studio". They act on the practice duck when it is picked; with no duck picked they say so.
+
+PRIVACY
+
+No analytics, no tracking, and no server run by this developer. Apart from that local browse, network requests happen only when the person asks: their own robot or bench on their network, a Hugging Face or GitHub download they started, a YouTube clip they paste into Mimic, the optional Hugging Face sign-in, or a model service they chose and supplied their own key for (off by default). The App Privacy answer is Data Not Collected.
+
+THIRD-PARTY CONTENT
+
+The bundled policy networks were published by Pollen Robotics under Apache-2.0 and are labelled as theirs. Two networks used by Dock were published by the MicroDock's designer under Apache-2.0 and are credited in the app. The app says it is not made by, endorsed by, or affiliated with Pollen Robotics.
+
+ONE APP, NOT SEVERAL
+
+Duck Soccer and Duck Sounds, once planned as separate apps and never submitted, are screens inside this app (Moves > Games, Studio > Make).
