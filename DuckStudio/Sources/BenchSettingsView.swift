@@ -367,7 +367,7 @@ struct BenchEditorView: View {
             } header: {
                 SectionHeading(text: "Check")
             } footer: {
-                Text("Asks the bench for its health — the one thing it answers without running "
+                Text("Asks the bench for its health: the one thing it answers without running "
                    + "any physics, so this works before anything else is set. It says which of "
                    + "the several very different reasons an address can fail it hit: nothing "
                    + "listening, something else on the port, a token wanted, an address this app "

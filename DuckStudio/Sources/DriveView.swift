@@ -2782,7 +2782,7 @@ struct DriveView: View {
                 // said no. Warning and `asked` happen to share a value in this
                 // palette; the triangle and the sentence are what separate
                 // them, which is the same rule the dots follow.
-                Label("On its side — Reset puts it back",
+                Label("On its side. Reset puts it back",
                       systemImage: "exclamationmark.triangle")
                     .font(.caption2).foregroundStyle(Theme.warning)
             }
@@ -3298,7 +3298,7 @@ struct DriveView: View {
                         // it. A policy that cannot stop without falling is a fact
                         // about that policy, and teleporting it upright would hide
                         // exactly the failure worth seeing.
-                        Text("Stop zeroes the command and lets the duck settle under it — if it falls over stopping, that is the policy. Reset puts it back on its feet, which is not something a robot can do for itself.")
+                        Text("Stop zeroes the command and lets the duck settle under it. If it falls over stopping, that is the policy. Reset puts it back on its feet, which is not something a robot can do for itself.")
                             .font(.footnote)
                             .foregroundStyle(Theme.textSecondary)
                     } header: {

@@ -90,10 +90,10 @@ struct TrickRunView: View {
                                   || model.intents[trick.id] == nil)
                     }
                 } header: {
-                    SectionHeading(text: "The card — hardest first")
+                    SectionHeading(text: "The card, hardest first")
                 } footer: {
                     VStack(alignment: .leading, spacing: Theme.spacing(.tight)) {
-                        Text("A trick pays the inverse of what it actually lands, measured over sixteen randomised rollouts on the real plant. The headspin is worth sixteen because it lands once in sixteen. Moves that never land on flat ground — the stair climbs — are not on the card at all, because they need a step this floor does not have.")
+                        Text("A trick pays the inverse of what it actually lands, measured over sixteen randomised rollouts on the real plant. The headspin is worth sixteen because it lands once in sixteen. Moves that never land on flat ground (the stair climbs) are not on the card at all, because they need a step this floor does not have.")
                         Text(TrickRun.whatThisIsMadeOf)
                     }
                     .foregroundStyle(Theme.textSecondary)
@@ -159,7 +159,7 @@ struct TrickRunView: View {
                 // holds it at the default text size and cuts it in half at AX5
                 // — which hides the evidence from the person who enlarged the
                 // type in order to read it. It wraps instead.
-                Text("landed \(trick.achieves) of \(trick.rollouts) — " + trick.criterion)
+                Text("landed \(trick.achieves) of \(trick.rollouts): " + trick.criterion)
                     .font(.caption2)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

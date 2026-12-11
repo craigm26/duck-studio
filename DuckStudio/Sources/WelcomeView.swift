@@ -30,7 +30,10 @@ struct WelcomeView: View {
     @State private var token = ""
     @State private var connecting = false
     @State private var problem: String?
-    @State private var quacking = false
+    @State private var greeting = false
+    /// What the last say-hi asked for, and how many times "No" asked again.
+    @State private var saidHi: Onboarding.SaidHi?
+    @State private var askedAgain = 0
     @State private var standing = false
     @State private var standLine: String?
     @AppStorage("robot.camera.address") private var cameraAddress = ""
@@ -59,7 +62,13 @@ struct WelcomeView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if page == .sayHi {
-                        Text(Onboarding.didItQuack).font(.headline)
+                        Text(askedAgain == 0 ? Onboarding.didItNod : Onboarding.askedAgain)
+                            .font(.headline)
+                        if saidHi?.showsNothingMoved == true {
+                            Text(Onboarding.nothingMoved).font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.warning)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if page == .find { findPanel }
                     if let line = problem ?? standLine {
@@ -88,13 +97,14 @@ struct WelcomeView: View {
             }
         }
         .onAppear { token = BridgeTokenStore.load() ?? "" }
-        .task(id: page) { if page == .sayHi { await sayHi() } }
+        // "No" bumps `askedAgain`, so the same page asks the duck again.
+        .task(id: "\(page.rawValue).\(askedAgain)") { if page == .sayHi { await sayHi() } }
     }
 
     // MARK: - buttons
 
     @ViewBuilder private func choiceButton(_ choice: Onboarding.Choice) -> some View {
-        let busy = connecting || quacking || standing || finding == .looking
+        let busy = connecting || greeting || standing || finding == .looking
         let button = Button {
             Task { await press(choice.id) }
         } label: {
@@ -132,6 +142,8 @@ struct WelcomeView: View {
         case .page(let next): page = next
         case .openPollensApp: openURL(Provenance.microduckPage.url)
         case .controller: finish(destination)
+        // "No": never assume the nod happened. Stay here and ask again.
+        case .askAgain: askedAgain += 1
         }
     }
 
@@ -239,14 +251,20 @@ struct WelcomeView: View {
 
     // MARK: - say hi and stand up
 
-    /// Quack once, so the person can tell this duck is theirs.
+    /// A nod the person can see, and a hello sound, so they can tell this duck is theirs. The kit
+    /// picks the nod out of the duck's own move list and sends nothing else.
     @MainActor private func sayHi() async {
         guard let peer = robot.peer else { page = .find; return }
-        quacking = true
-        defer { quacking = false }
-        if case .refused(let why) = await DuckRuns.shared.run(.sound(.greet), on: peer) {
-            problem = why
-        }
+        greeting = true
+        defer { greeting = false }
+        saidHi = nil
+        // The person's own press brought them here, so the latch opens as `DuckRuns.run` opens it,
+        // and a Stop pressed while the duck answers shuts it on the calls still to come.
+        let runs = DuckRuns.shared
+        runs.path.rearm()
+        let said = await Onboarding.sayHi(on: LatchedPeer(peer, latch: runs.path))
+        saidHi = said
+        if case .refused(let why) = said { problem = why }
     }
 
     /// init, enable on, start driving, then stand: the kit's runner chains them. A refusal is the

@@ -246,11 +246,55 @@ done
 
 [ $listing -eq 1 ] && exit 0
 
+# THE DASH RULE, OVER EVERY SCREEN AND NOT ONLY THE ONES LISTED ABOVE. No em
+# dash and no en dash in a sentence a person reads, the same rule the site's
+# scripts/check_site_claims.sh holds its pages to (its "Dashes" check). It reads
+# the same call shapes as the allow-list scan, including both branches of a
+# ternary, in every file under DuckStudio/Sources, and it has NO allow-list: a
+# dash is replaced with a full stop, a colon or a comma, and a range is written
+# "0.7 to 1.3". It does not see a literal on a continuation line
+# (`+ "... — ..."`) or a kit string; StudioKit's own tests read those.
+dashes=0
+for file in "$SRC"/*.swift; do
+  set +e
+  found=$(grep -noE "$OPENERS"'([^"]*\? )?"([^"\\]|\\.)*"( *: *"([^"\\]|\\.)*")?' "$file" 2>&1)
+  rc=$?
+  set -e
+  if [ $rc -gt 1 ]; then
+    echo "BROKEN PATTERN in $(basename "$file"): $found"
+    exit 2
+  fi
+  # The ternary whose second branch is on the next line, as the scan above reads it.
+  set +e
+  dangling=$(awk -v openers="$OPENERS" '
+    $0 ~ openers "[^\"]*\\?[[:space:]]*\"" { pending = 1; next }
+    pending && /^[[:space:]]*:[[:space:]]*"/ { print NR ":" $0; pending = 0; next }
+    { pending = 0 }
+  ' "$file")
+  set -e
+  while IFS= read -r hit; do
+    [ -z "$hit" ] && continue
+    case "$hit" in
+      *—*|*–*)
+        echo "DASH: $(basename "$file"):${hit%%:*} draws an em or en dash:"
+        echo "    ${hit#*:}"
+        dashes=$((dashes + 1))
+        status=1
+        ;;
+    esac
+  done < <(printf '%s\n%s\n' "$found" "$dangling")
+done
+if [ $dashes -gt 0 ]; then
+  echo
+  echo "Replace each dash with a full stop, a colon or a comma (a range is \"a to b\")."
+fi
+
 if [ $status -eq 0 ]; then
-  echo "check_stage_sentences: clean — $seen literal(s) across ${#FILES[@]} files,"
+  echo "check_stage_sentences: clean: $seen literal(s) across ${#FILES[@]} files,"
   echo "  all $allowed of them in $ALLOW."
   echo "  Every one of those is a sentence NO TEST READS. The list only shrinks:"
   echo "  move a line into StudioKit with a test and delete its entry here."
+  echo "  No em or en dash in any screen's literals."
 else
   echo
   echo "Put the sentence in StudioKit beside a test that reads it letter by"

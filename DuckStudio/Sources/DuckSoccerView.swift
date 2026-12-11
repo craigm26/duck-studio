@@ -127,7 +127,7 @@ struct DuckSoccerView: View {
             } else {
             HStack(spacing: 10) {
                 teamBadge("YOU", fill: Theme.actionYellow)
-                Text("\(referee.homeGoals)  –  \(referee.awayGoals)")
+                Text("\(referee.homeGoals)  -  \(referee.awayGoals)")
                     .font(.title3.weight(.bold).monospacedDigit())
                 teamBadge("CPU", fill: Theme.actionTeal)
                 Divider().frame(height: 18)
@@ -264,7 +264,7 @@ struct DuckSoccerView: View {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: Theme.spacing(.snug)) {
                 Text(resultWord).font(.largeTitle.weight(.heavy)).foregroundStyle(.white)
-                Text("\(referee.homeGoals) – \(referee.awayGoals)")
+                Text("\(referee.homeGoals) - \(referee.awayGoals)")
                     .font(.system(size: 56, weight: .bold).monospacedDigit())
                     .foregroundStyle(.white)
                 HStack(spacing: Theme.spacing(.loose)) {

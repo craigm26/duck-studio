@@ -48,6 +48,12 @@ needs ToF may not run on a retail duck at all.
 (mediad `/frame`, about 4 fps, as `DuckCameraView` polls it) into floor / obstacle / edge is the
 open work for the camera path, and it is unmeasured.
 
+**`/frame` is not on the network any more.** Since daemon 0.19, mediad's `/frame` listens on the
+duck's loopback only, and `duck-gateway` (media on 9443, WebRTC) is the one door on the network.
+`DuckCameraView` tries the gateway first and falls back to `/frame` stills only for an older
+daemon or Pollen's simulator. So a segmenter fed from the phone reads gateway video, and one that
+wants `/frame` stills has to run on the duck itself.
+
 **What stays separate.** The mapper's SHA-256 receipt chain and `robot-gate` bridge belong to the
 Graft Robotics record, not to the Auto card. Wander keeps the session log (W0 item 3); a receipt
 can be computed from it, but the card never depends on it.

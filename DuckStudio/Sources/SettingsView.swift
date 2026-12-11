@@ -180,7 +180,7 @@ struct SettingsView: View {
                 // "THIS PHONE HAS NONE" WAS TRUE OF A BUILD, NOT THE HARDWARE — the
                 // kit's own PhoneBenchReport says so, and this line went on
                 // contradicting it. There is always one bench: this phone.
-                Text("Where a policy or a motion actually runs. \(DeviceWords.current.This) is one bench — "
+                Text("Where a policy or a motion actually runs. \(DeviceWords.current.This) is one bench: "
                    + "MuJoCo runs inside the app. Add a machine on your network for a "
                    + "second, faster one.")
                     .foregroundStyle(Theme.textSecondary)

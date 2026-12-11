@@ -387,7 +387,7 @@ struct SceneEditorView: View {
                 } header: {
                     SectionHeading(text: "Things in it")
                 } footer: {
-                    Text("Steps and walls are what a motion is judged AGAINST — you fall off them. A prop is what a motion is FOR. Every number here describes YOUR object, not the robot: what it weighs and how thick it is decide whether the job is possible, and the robot's own limits are measured and live elsewhere.")
+                    Text("Steps and walls are what a motion is judged AGAINST: you fall off them. A prop is what a motion is FOR. Every number here describes YOUR object, not the robot: what it weighs and how thick it is decide whether the job is possible, and the robot's own limits are measured and live elsewhere.")
                         .foregroundStyle(Theme.textSecondary)
                 }
                 .listRowBackground(Theme.surfacePrimary)

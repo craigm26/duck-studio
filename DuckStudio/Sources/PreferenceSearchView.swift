@@ -136,7 +136,7 @@ struct PreferenceSearchView: View {
             // WHAT IS ACTUALLY DIFFERENT BETWEEN THEM. Without this the person
             // is asked to spot the difference as well as judge it, and a
             // comparison somebody cannot make reliably is worse than none.
-            Text("Only \(search.knob.title.lowercased()) differs — it \(search.knob.effect).")
+            Text("Only \(search.knob.title.lowercased()) differs: it \(search.knob.effect).")
                 .font(.footnote)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -394,7 +394,7 @@ struct IntentListView: View {
                     ContentUnavailableView {
                         Label("That motion is not here", systemImage: "questionmark.square.dashed")
                     } description: {
-                        Text("It was being opened and is no longer in your drafts. Nothing has been lost that was saved — a motion you had already written into is in the list behind this. If this keeps happening, it is a bug in this build and not something you did.")
+                        Text("It was being opened and is no longer in your drafts. Nothing has been lost that was saved: a motion you had already written into is in the list behind this. If this keeps happening, it is a bug in this build and not something you did.")
                     } actions: {
                         Button("Close") { editing = nil }
                             .buttonStyle(.primaryAction)
@@ -1216,7 +1216,7 @@ struct IntentPlayerView: View {
         Section {
             posture("Policy", clip.policy)
             if clip.authored {
-                Text("A keyframe track riding on that policy as offsets, not the policy's own output. It was searched against a prop, and searching found what worked in that one situation — not a motion that generalises.")
+                Text("A keyframe track riding on that policy as offsets, not the policy's own output. It was searched against a prop, and searching found what worked in that one situation, not a motion that generalises.")
                     .font(.caption).foregroundStyle(Theme.textSecondary)
             }
             if let note = ClipNote.provenance(for: clip) {

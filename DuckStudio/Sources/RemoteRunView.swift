@@ -139,7 +139,7 @@ struct RemoteRunView: View {
             } header: {
                 SectionHeading(text: "Where the physics is")
             } footer: {
-                Text("A machine on your own network running duckbench.mjs. Plain http, because a Pi on a desk has no certificate — so only a private address or a tailnet one is accepted.")
+                Text("A machine on your own network running duckbench.mjs. Plain http, because a Pi on a desk has no certificate, so only a private address or a tailnet one is accepted.")
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -308,7 +308,7 @@ struct RemoteRunView: View {
                     Button {
                         keepRecording(clip)
                     } label: {
-                        Label(alreadyKept ? "Kept — it is in your Motions"
+                        Label(alreadyKept ? "Kept. It is in your Motions"
                                           : "Keep this recording",
                               systemImage: alreadyKept ? "checkmark.circle"
                                                        : "tray.and.arrow.down")

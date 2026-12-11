@@ -234,7 +234,7 @@ struct BenchView: View {
                             .font(.footnote)
                             .foregroundStyle(Theme.refused)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("These joints were asked for more than they have. The policy is not wrong to ask — the clamp is where the robot's limits enter.")
+                        Text("These joints were asked for more than they have. The policy is not wrong to ask. The clamp is where the robot's limits enter.")
                             .font(.caption).foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } header: {

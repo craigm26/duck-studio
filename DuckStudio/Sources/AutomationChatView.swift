@@ -400,7 +400,7 @@ struct AutomationChatView: View {
                                 // "your Motions" was already asking somebody to
                                 // know that. An arrow is the shortest true way
                                 // to say where a thing went.
-                                Label("Kept — it is in Studio → Motions, under Plans.",
+                                Label("Kept. It is in Studio → Motions, under Plans.",
                                       systemImage: "checkmark.circle")
                                     .font(.caption).foregroundStyle(Theme.success)
                             }
@@ -493,7 +493,7 @@ struct AutomationChatView: View {
                 // ONE PLACEHOLDER, NOT ONE PER TAB. It shows the range rather
                 // than one kind, because the point of losing the picker is that
                 // nobody has to know which kind theirs is.
-                TextField(routerQuestion ?? "Take a slow bow — or fetch the stick, or sit when something is close",
+                TextField(routerQuestion ?? "Take a slow bow, or fetch the stick, or sit when something is close",
                           text: $typed, axis: .vertical)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...3)

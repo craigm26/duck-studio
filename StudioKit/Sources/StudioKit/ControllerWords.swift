@@ -53,6 +53,24 @@ public enum ControllerWords {
     public static let stopPill = "Stop the duck"
     public static let stopPillLine = "Something is running on your duck."
 
+    /// What Stop is, said once when a real duck first connects: a command the app sends, not a
+    /// switch that cuts the motors (software stops carry 0 PL/SIL and are not an emergency stop).
+    ///
+    /// IT NAMES ONLY THE STEP THAT IS KNOWN. Whether a production Microduck also has a power
+    /// switch a person can reach is not settled (decision D3 in the duck plan), so the line says
+    /// "pick the duck up" and names no switch, and it is not shown until that is answered.
+    public static let stopIsSoftware =
+        "Stop is a software command. To stop it for sure, pick the duck up."
+    /// OFF UNTIL D3 IS ANSWERED. Turning this on is the one change that shows `stopIsSoftware`.
+    public static let showsStopIsSoftware = false
+
+    /// The line for the first time a real duck connects, or nil: nil on every later connect, on
+    /// the practice duck, and while `showsStopIsSoftware` is off.
+    public static func stopIsSoftwareLine(firstRealConnect: Bool,
+                                          enabled: Bool = showsStopIsSoftware) -> String? {
+        enabled && firstRealConnect ? stopIsSoftware : nil
+    }
+
     // MARK: - the duck pill and the stage
 
     public static let practiceDuck = "Practice duck"

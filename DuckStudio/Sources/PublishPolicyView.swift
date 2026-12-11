@@ -84,7 +84,7 @@ struct PublishPolicyView: View {
                 } header: {
                     SectionHeading(text: "Your Hugging Face token")
                 } footer: {
-                    Text("A WRITE token, from huggingface.co/settings/tokens. It is kept in the Keychain on this device and sent only to huggingface.co, as a header — never in an address this app prints or logs.")
+                    Text("A WRITE token, from huggingface.co/settings/tokens. It is kept in the Keychain on this device and sent only to huggingface.co, as a header, never in an address this app prints or logs.")
                         .foregroundStyle(Theme.textSecondary)
                 }
                 .listRowBackground(Theme.surfacePrimary)

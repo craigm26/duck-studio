@@ -138,7 +138,7 @@ struct CommunityPoliciesView: View {
             }
 
             Section {
-                Text("The tag is a courtesy, not a proof. What decides whether a shared network can be driven here is its manifest — Pollen's sharing format, the same one their own policies carry.")
+                Text("The tag is a courtesy, not a proof. What decides whether a shared network can be driven here is its manifest, Pollen's sharing format, the same one their own policies carry.")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -191,7 +191,7 @@ struct CommunityPoliciesView: View {
         } header: {
             SectionHeading(text: "Paste a link")
         } footer: {
-            Text("The repository page, an owner/name, or a link straight to the file — blob or resolve, either works. Anything that is not a policy file is taken to mean the repository it sits in.")
+            Text("The repository page, an owner/name, or a link straight to the file: blob or resolve, either works. Anything that is not a policy file is taken to mean the repository it sits in.")
                 .foregroundStyle(Theme.textSecondary)
         }
         .listRowBackground(Theme.surfacePrimary)
@@ -258,7 +258,7 @@ struct CommunityPoliciesView: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Theme.textPrimary)
                 ForEach(Array(command.twist.enumerated()), id: \.offset) { index, meaning in
-                    Text("twist[\(index)] — \(meaning)")
+                    Text("twist[\(index)]: \(meaning)")
                         .font(.caption2)
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

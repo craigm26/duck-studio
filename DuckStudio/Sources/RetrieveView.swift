@@ -172,7 +172,7 @@ struct RetrieveView: View {
             } header: {
                 SectionHeading(text: "Say it plainly")
             } footer: {
-                Text("Try \"fetch the pencil\", \"drag the broom standing in the corner\", \"pick up the dowel 2 m away\". Weights, thicknesses and grip heights can be given outright — \"a 30 g stick 25 mm thick\", \"held 120 mm up\".")
+                Text("Try \"fetch the pencil\", \"drag the broom standing in the corner\", \"pick up the dowel 2 m away\". Weights, thicknesses and grip heights can be given outright: \"a 30 g stick 25 mm thick\", \"held 120 mm up\".")
                     .foregroundStyle(Theme.textSecondary)
             }
             .listRowBackground(Theme.surfacePrimary)
@@ -330,7 +330,7 @@ struct RetrieveView: View {
                             // A POLICY'S FILENAME IS AN IDENTIFIER, which is the
                             // one exemption the monospace rule has and the same
                             // one the recordings list takes for a reward term.
-                            Text(entry.step.policy ?? "servo 9 — no policy drives the mouth")
+                            Text(entry.step.policy ?? "servo 9: no policy drives the mouth")
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(Theme.textSecondary)
                         }
@@ -385,7 +385,7 @@ struct RetrieveView: View {
             } header: {
                 SectionHeading(text: "Where the numbers come from")
             } footer: {
-                Text("The two pull figures are CEILINGS, not demonstrations: the duck's 0.737 kg out of Pollen's MJCF, the ±0.6405 N⋅m training runs its joints at, the 0.084 m from the neck joint to the beak, and the 0.7–1.3 foot friction training randomises over. Nobody has measured this duck dragging anything, and a ceiling says what is impossible rather than what works.\n\nThe payload and the 4 s cycle are upstream's — sample_mouth_payload and GP_PERIOD in microduck_ground_pick_env_cfg.py, and GROUND_PICK_END_PHASE in robotd's control.rs. The mouth heights and the grasp window are measured here, through this app's kinematics over the recorded policy. They DISAGREE with the config's nominal hold of 1.50–1.70 s: the plant bottoms out at 1.16 s and is already climbing by 1.50. Closing the jaw on the config's window closes it on the way up.")
+                Text("The two pull figures are CEILINGS, not demonstrations: the duck's 0.737 kg out of Pollen's MJCF, the ±0.6405 N⋅m training runs its joints at, the 0.084 m from the neck joint to the beak, and the 0.7 to 1.3 foot friction training randomises over. Nobody has measured this duck dragging anything, and a ceiling says what is impossible rather than what works.\n\nThe payload and the 4 s cycle are upstream's: sample_mouth_payload and GP_PERIOD in microduck_ground_pick_env_cfg.py, and GROUND_PICK_END_PHASE in robotd's control.rs. The mouth heights and the grasp window are measured here, through this app's kinematics over the recorded policy. They DISAGREE with the config's nominal hold of 1.50 to 1.70 s: the plant bottoms out at 1.16 s and is already climbing by 1.50. Closing the jaw on the config's window closes it on the way up.")
                     .foregroundStyle(Theme.textSecondary)
             }
             .listRowBackground(Theme.surfacePrimary)
@@ -411,7 +411,7 @@ struct RetrieveView: View {
                     // A FILE THAT IS ON THE PHONE IS A RESULT, so it takes the
                     // success token — the only one on this screen, beside a
                     // verdict that is only ever a claim about an envelope.
-                    Label("Kept as \"\(kept)\" — it is in your Motions, under Plans.",
+                    Label("Kept as \"\(kept)\". It is in your Motions, under Plans.",
                           systemImage: "checkmark.circle")
                         .font(.footnote).foregroundStyle(Theme.success)
                 }
@@ -431,7 +431,7 @@ struct RetrieveView: View {
                     // confirmation saying the plan is in your Motions. The only
                     // control here writes a `.duckplan` into Application Support.
                     // Nothing leaves the phone.
-                    Text("This plan is kept on \(DeviceWords.current.this), in this app's own format, and it appears in your Motions under Plans. The file holds the MEASUREMENT, not the steps — the schedule above is worked out again from those numbers every time the plan is opened, so a kept plan cannot go stale and start disagreeing with the app that opens it.")
+                    Text("This plan is kept on \(DeviceWords.current.this), in this app's own format, and it appears in your Motions under Plans. The file holds the MEASUREMENT, not the steps. The schedule above is worked out again from those numbers every time the plan is opened, so a kept plan cannot go stale and start disagreeing with the app that opens it.")
                         .foregroundStyle(Theme.textSecondary)
                 }
             }

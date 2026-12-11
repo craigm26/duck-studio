@@ -1,4 +1,7 @@
-# The first build session
+# The first build session (a developer script)
+
+THIS IS A DEVELOPER SCRIPT, NOT A GUIDE FOR PEOPLE WITH A DUCK. It is the plan the first coding
+session followed when this repo was new, kept for history. Nothing here is a step a duck owner takes.
 
 One sitting. What to write, and what proves it worked.
 
@@ -25,4 +28,4 @@ Write `StudioKit/Tests/StudioKitTests/PolicyReportTests.swift` in XCTest, full-s
 
 The last one is the point of the whole session: a file that fails to load must still produce a useful dump, because the person reading it just spent six hours training that network and needs to know what to change in their export script.
 
-WHAT PROVES IT: `/home/craigm26/swift-6.3.3/usr/bin/swift test` green in StudioKit on the Pi, plus a printed table from a small `swift run`/test-side dump showing all seven real policies with their fingerprint-to-be, parameter count and normalization ranges side by side. If two policies turn out to share a mean/std block, that is itself a finding worth writing down. Nothing in this session needs Xcode, so a bad MacInCloud day cannot block it.
+WHAT PROVES IT: `swift test` (a Swift 6 toolchain on the PATH) green in StudioKit on the Pi, plus a printed table from a small `swift run`/test-side dump showing all seven real policies with their fingerprint-to-be, parameter count and normalization ranges side by side. If two policies turn out to share a mean/std block, that is itself a finding worth writing down. Nothing in this session needs Xcode, so a bad MacInCloud day cannot block it.

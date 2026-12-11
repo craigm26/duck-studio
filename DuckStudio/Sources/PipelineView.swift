@@ -506,7 +506,7 @@ struct PipelineView: View {
             // so Studio → Motions contained no way to reach them at all once one
             // did — and no way to see which machine a result came off.
             if let chosen = benches.selected {
-                Text("On \(chosen.name) — \(chosen.address)")
+                Text("On \(chosen.name), \(chosen.address)")
                     .font(.caption2.monospaced()).foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

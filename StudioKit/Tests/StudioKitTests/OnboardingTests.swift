@@ -1,4 +1,5 @@
 import XCTest
+import DuckKit
 @testable import StudioKit
 
 final class OnboardingTests: XCTestCase {
@@ -63,7 +64,7 @@ final class OnboardingTests: XCTestCase {
 
     /// The happy path, walked through `next`, really ends on the real duck.
     /// It is four taps, the plan's exit check, and the two safety presses are still in it: the
-    /// quack asks whether this duck is yours, and Stand up is its own press.
+    /// nod asks whether this duck is yours, and Stand up is its own press.
     func testTheHappyPathIsFourTaps() {
         var at: Onboarding.Destination = .page(.haveDuck)
         for (page, choice) in Onboarding.tapsToStand {
@@ -73,7 +74,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(at, .controller(onPracticeDuck: false))
         XCTAssertEqual(Onboarding.tapsToStand.count, 4)
         XCTAssertLessThanOrEqual(Onboarding.tapsToStand.count, 4)
-        XCTAssertTrue(Onboarding.tapsToStand.contains { $0.0 == .sayHi && $0.1 == .quacked })
+        XCTAssertTrue(Onboarding.tapsToStand.contains { $0.0 == .sayHi && $0.1 == .nodded })
         XCTAssertTrue(Onboarding.tapsToStand.contains { $0.0 == .standUp && $0.1 == .standUp })
     }
 
@@ -161,5 +162,117 @@ final class OnboardingTests: XCTestCase {
         XCTAssertNil(early.showing(in: .drive))
         XCTAssertEqual(Onboarding.CoachMarks.Mark.stick.says, "Push the stick a little")
         XCTAssertEqual(Onboarding.CoachMarks.Mark.stop.symbol, "stop.circle")
+    }
+
+    // MARK: - the nod (W8)
+
+    /// A duck you can see answer: the page asks for a nod, not a quack.
+    func testTheSayHiPageAsksForANodAndOffersNo() {
+        let hi = Onboarding.page(.sayHi)
+        XCTAssertEqual(hi.body, "Studio just asked your duck to nod.")
+        XCTAssertEqual(Onboarding.didItNod, "Did your duck just nod?")
+        XCTAssertEqual(Onboarding.nothingMoved, "Nothing moved? Tap No and try again.")
+        XCTAssertEqual(hi.choices.map(\.label), ["Yes", "No", "That's not mine"])
+        XCTAssertEqual(hi.choices.filter(\.prominent).map(\.id), [.nodded])
+        XCTAssertFalse(Onboarding.allWords.contains { $0.lowercased().contains("quack") })
+    }
+
+    /// No never assumes the nod happened: it asks again and never reaches Stand up.
+    func testNoAsksAgainAndNeverStandsTheDuck() {
+        XCTAssertEqual(Onboarding.next(from: .sayHi, choosing: .didNotNod), .askAgain)
+        XCTAssertEqual(Onboarding.next(from: .sayHi, choosing: .nodded), .page(.standUp))
+        XCTAssertFalse(Onboarding.tapsToStand.contains { $0.1 == .didNotNod })
+        XCTAssertEqual(Onboarding.askedAgain, "Studio asked again. Did your duck nod this time?")
+    }
+
+    func testTheNodIsOnlyANameTheDuckReported() {
+        XCTAssertEqual(Onboarding.nodSkill(in: ["kick_left", "yes"]), "yes")
+        XCTAssertEqual(Onboarding.nodSkill(in: ["nod", "yes"]), "nod")
+        XCTAssertNil(Onboarding.nodSkill(in: ["kick_left", "sit_toggle"]))
+        XCTAssertNil(Onboarding.nodSkill(in: []))
+    }
+
+    /// A duck that reports a nod gets robot.do with it and robot.sound greet, and nothing that
+    /// stands, relaxes or moves it otherwise.
+    func testSayHiSendsTheNodAndTheHelloSound() async {
+        let duck = HiDuck(skills: #"{"skills":[{"name":"yes"},{"name":"kick_left"}],"built_in":["sit_toggle"]}"#)
+        let said = await Onboarding.sayHi(on: duck)
+        XCTAssertEqual(said, .nodAsked("yes"))
+        XCTAssertFalse(said.showsNothingMoved)
+        XCTAssertEqual(duck.sent, [.skills, .doSkill("yes"), .sound(.greet)])
+        XCTAssertFalse(duck.sent.contains(.relax))
+        XCTAssertFalse(duck.sent.contains(.initPose))
+        XCTAssertFalse(duck.sent.contains(.enable))
+    }
+
+    /// No nod on this duck: the hello sound alone, and the page says to look.
+    func testNoNodFallsBackToTheSoundAndSaysNothingMoved() async {
+        let duck = HiDuck(skills: #"{"skills":[{"name":"kick_left"}]}"#)
+        let said = await Onboarding.sayHi(on: duck)
+        XCTAssertEqual(said, .soundOnly)
+        XCTAssertTrue(said.showsNothingMoved)
+        XCTAssertEqual(duck.sent, [.skills, .sound(.greet)])
+    }
+
+    /// A duck that says no to the nod is not counted as nodding.
+    func testARefusedNodIsNotANod() async {
+        let duck = HiDuck(skills: #"{"skills":[{"name":"nod"}]}"#, refuse: [.doSkill])
+        let said = await Onboarding.sayHi(on: duck)
+        XCTAssertEqual(said, .soundOnly)
+        XCTAssertEqual(duck.sent, [.skills, .doSkill("nod"), .sound(.greet)])
+    }
+
+    /// After a Stop and no re-arm, the latch keeps the nod and the sound off the wire.
+    func testALatchedStopKeepsTheNodOffTheWire() async {
+        let duck = HiDuck(skills: #"{"skills":[{"name":"nod"}]}"#)
+        let said = await Onboarding.sayHi(on: LatchedPeer(duck, latch: ShutLatch()))
+        XCTAssertEqual(said, .refused(LatchWords.refused))
+        XCTAssertEqual(duck.sent, [.skills])
+    }
+
+    // MARK: - Stop is a software command (D3)
+
+    func testStopIsSoftwareNamesNoSwitchAndIsNotShownYet() {
+        XCTAssertEqual(ControllerWords.stopIsSoftware,
+                       "Stop is a software command. To stop it for sure, pick the duck up.")
+        XCTAssertFalse(ControllerWords.stopIsSoftware.lowercased().contains("switch"),
+                       "the physical step is not settled (D3): name no switch")
+        XCTAssertFalse(ControllerWords.stopIsSoftware.contains("\u{2014}"))
+        XCTAssertFalse(ControllerWords.showsStopIsSoftware, "off until D3 is answered")
+        XCTAssertNil(ControllerWords.stopIsSoftwareLine(firstRealConnect: true))
+        XCTAssertEqual(ControllerWords.stopIsSoftwareLine(firstRealConnect: true, enabled: true),
+                       ControllerWords.stopIsSoftware)
+        XCTAssertNil(ControllerWords.stopIsSoftwareLine(firstRealConnect: false, enabled: true))
+    }
+
+    private final class ShutLatch: MotionLatch, @unchecked Sendable {
+        var admits: Bool { false }
+    }
+
+    /// A duck that lists the given skills, answers yes, and says no to the methods in `refuse`.
+    private final class HiDuck: DuckPeer, @unchecked Sendable {
+        let identity = DuckIdentity(name: "Pip", kind: .real)
+        let transportKind: DuckTransportKind = .bridge
+        let reach = DuckMethod.reach(for: .bridge)
+        private let skills: String
+        private let refuse: Set<DuckMethod>
+        private let lock = NSLock()
+        private var _sent: [DuckCall] = []
+        var sent: [DuckCall] { lock.lock(); defer { lock.unlock() }; return _sent }
+        init(skills: String, refuse: Set<DuckMethod> = []) { self.skills = skills; self.refuse = refuse }
+
+        func call(_ c: DuckCall) async throws -> DuckReply {
+            try vet(c, asNotification: false)
+            lock.lock(); _sent.append(c); lock.unlock()
+            if refuse.contains(c.method) {
+                return DuckReply(id: 1, result: nil, failure: .init(code: -32000, message: "not now"))
+            }
+            let body = c == .skills ? skills : #"{"accepted":true}"#
+            return DuckReply(id: 1, result: Data(body.utf8), failure: nil)
+        }
+
+        func notify(_ c: DuckCall) async throws { try vet(c, asNotification: true) }
+
+        nonisolated func states() -> AsyncStream<DuckState> { AsyncStream { $0.finish() } }
     }
 }

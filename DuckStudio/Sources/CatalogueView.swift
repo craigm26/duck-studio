@@ -138,7 +138,7 @@ struct CatalogueView: View {
             // The claim the section was making is worth keeping; the extra door
             // was teaching the wrong shape.
             Section {
-                Text("Pollen are not the only people training this robot any more. Other authors publish policies on Hugging Face, each with a manifest saying what its command block means — they are under Discover, beside this catalogue.")
+                Text("Pollen are not the only people training this robot any more. Other authors publish policies on Hugging Face, each with a manifest saying what its command block means. They are under Discover, beside this catalogue.")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
