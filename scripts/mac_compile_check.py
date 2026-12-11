@@ -206,8 +206,48 @@ xcodebuild -project DuckStudio.xcodeproj -scheme DuckStudio \
 # errors grep matched successfully came back as exit 0 — a red build read as
 # a green one, which is the single worst thing a gate can do.
 status=${{PIPESTATUS[0]}}
+__RPATH__
 __LAUNCH__
 exit $status
+"""
+
+# EVERY @rpath LIBRARY MUST BE FOUND INSIDE THE BUNDLE (macOS only, always on).
+# Build 113 died in dyld on macOS 14.4.1: libswiftCompatibilitySpan.dylib was
+# embedded in Contents/Frameworks but the only bundle rpath was the iOS-style
+# @executable_path/Frameworks (= Contents/MacOS/Frameworks). This Mac runs 26,
+# where the OS copy in /usr/lib/swift hides the mistake, so the --launch check
+# cannot see it. OS rpaths are skipped on purpose: the bundle has to stand on
+# its own on the oldest macOS the deployment target allows.
+# `set +e` inside: the build runs under set -e + pipefail, and a SIGPIPE from
+# `printf | awk '{...; exit}'` on large -showBuildSettings output (measured: dies
+# from ~93 KB) would end the script silently after BUILD SUCCEEDED, which
+# mac_gate.sh reads as green. Every failure here prints an `RPATH: error:` line.
+REMOTE_RPATH = r"""if [ "$status" -eq 0 ]; then
+set +e
+settings=$(xcodebuild -project DuckStudio.xcodeproj -scheme DuckStudio \
+    -destination 'generic/platform=macOS' -configuration Release \
+    -skipPackagePluginValidation -skipMacroValidation -showBuildSettings 2>/dev/null)
+dir=$(awk -F' = ' '$1 ~ / BUILT_PRODUCTS_DIR$/ && !n++ {print $2}' <<<"$settings")
+exe=$(awk -F' = ' '$1 ~ / EXECUTABLE_PATH$/ && !n++ {print $2}' <<<"$settings")
+bin="$dir/$exe"; exedir=$(dirname "$bin")
+rpaths=$(otool -l "$bin" 2>/dev/null | awk '/cmd LC_RPATH/ {getline; getline; print $2}')
+if [ -z "$dir" ] || [ ! -x "$bin" ] || [ -z "$rpaths" ]; then
+  echo "RPATH: error: could not inspect the built binary ($bin); the rpath check did not run"; status=1
+fi
+echo "RPATH: binary rpaths: $(echo $rpaths)"
+for lib in $(otool -L "$bin" | awk '$1 ~ /^@rpath\// {sub("^@rpath/", "", $1); print $1}'); do
+  found=""
+  for rp in $rpaths; do
+    # Only @-relative rpaths point inside the bundle; any absolute one is the build Mac, not the customer's.
+    case "$rp" in /*) continue ;; esac
+    p="${rp/@executable_path/$exedir}"; p="${p/@loader_path/$exedir}"
+    [ -e "$p/$lib" ] && found="$p/$lib"
+  done
+  if [ -n "$found" ]; then echo "RPATH: ok $lib"
+  else echo "RPATH: error: @rpath/$lib is not inside the bundle via any rpath; it will not load on macOS below 26"; status=1; fi
+done
+set -e
+fi
 """
 
 # THE ONLY RUNTIME CHECK THIS MAC ALLOWS. MacInCloud over ssh has no GUI session
@@ -276,6 +316,7 @@ def main() -> int:
     if args.launch and args.platform != "macos":
         parser.error("--launch runs the Mac app, so it needs --platform macos")
     remote_build = (REMOTE_BUILD
+        .replace("__RPATH__", REMOTE_RPATH if args.platform == "macos" else "")
         .replace("__LAUNCH__", REMOTE_LAUNCH if args.launch else "")
         .replace("__PLATFORM__", {"ios": "iOS", "macos": "macOS",
                                    "visionos": "visionOS"}[args.platform])
