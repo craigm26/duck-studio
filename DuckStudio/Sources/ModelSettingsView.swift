@@ -205,7 +205,7 @@ struct ModelSettingsView: View {
             } header: {
                 SectionHeading(text: "Add one")
             } footer: {
-                Text("Claude needs a bridge, because a subscription is a CLI on a computer rather than an HTTP endpoint and a phone cannot shell out. tools/claudebridge.mjs in this repo is that bridge: run it on a machine signed in to Claude Code and point this at it. Measured on a Raspberry Pi 5: a motion draft in 8.8 s and a training request in 26.5 s, against 766 s for a 7.5B model running locally on the same board.\n\nAnything speaking the OpenAI chat API works — Ollama, LM Studio, llama.cpp's server, vLLM. It does not have to be a big model: the app checks every number that comes back, so a small one that gets a joint name wrong is refused rather than believed.\n\nMeasured on a Raspberry Pi 5, CPU only: a 7.5B Gemma took 766 s to draft one motion; a 2B model with reasoning suppressed answered a fetch in 37 s. Small and quick beats large and correct here, because the checking is done afterwards either way.")
+                Text("Claude needs a bridge, because a subscription is a CLI on a computer rather than an HTTP endpoint and a phone cannot shell out. tools/claudebridge.mjs in this repo is that bridge: run it on a machine signed in to Claude Code and point this at it. Measured on a Raspberry Pi 5: a motion draft in 8.8 s and a training request in 26.5 s, against 766 s for a 7.5B model running locally on the same board.\n\nAnything speaking the OpenAI chat API works: Ollama, LM Studio, llama.cpp's server, vLLM. It does not have to be a big model: the app checks every number that comes back, so a small one that gets a joint name wrong is refused rather than believed.\n\nMeasured on a Raspberry Pi 5, CPU only: a 7.5B Gemma took 766 s to draft one motion; a 2B model with reasoning suppressed answered a fetch in 37 s. Small and quick beats large and correct here, because the checking is done afterwards either way.")
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -535,7 +535,7 @@ struct EndpointEditor: View {
             } header: {
                 SectionHeading(text: "Check")
             } footer: {
-                Text("Asks the address for its list of models — the one thing a server answers without running anything, so this works before a model is named. It waits \(Int(Self.checkAllowance)) seconds rather than the timeout below, and says which of the several very different reasons an address can fail it hit: nothing listening, nothing serving an API there, a name that did not resolve, a key it wanted, a connection iOS would not make, or a machine that is simply slow.")
+                Text("Asks the address for its list of models: the one thing a server answers without running anything, so this works before a model is named. It waits \(Int(Self.checkAllowance)) seconds rather than the timeout below, and says which of the several very different reasons an address can fail it hit: nothing listening, nothing serving an API there, a name that did not resolve, a key it wanted, a connection iOS would not make, or a machine that is simply slow.")
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -576,7 +576,7 @@ struct EndpointEditor: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } footer: {
-                Text("Asks it for a real motion and puts the answer through the same checker a typed draft goes through. A small model on a small board is SLOW — the result says how slow, in tokens a second, so the wait makes sense.")
+                Text("Asks it for a real motion and puts the answer through the same checker a typed draft goes through. A small model on a small board is SLOW. The result says how slow, in tokens a second, so the wait makes sense.")
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -602,17 +602,17 @@ struct EndpointEditor: View {
                         .accessibilityLabel(Text("Timeout"))
                         .accessibilityValue(Text(timeoutSeconds))
                     Toggle("Forwards to a model elsewhere", isOn: $endpoint.relay)
-                    Text("On for a bridge — a machine on your network that answers by asking something else, like a Claude subscription. It changes nothing about the request and everything about where your words end up, which is why the note below has to know.")
+                    Text("On for a bridge: a machine on your network that answers by asking something else, like a Claude subscription. It changes nothing about the request and everything about where your words end up, which is why the note below has to know.")
                         .font(.caption).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Toggle("Suppress reasoning", isOn: $endpoint.suppressReasoning)
-                    Text("A thinking model asked for a motion can spend its whole budget reasoning and answer with nothing — measured at 725 seconds and an empty reply. This sends reasoning_effort: none, which local servers honour. Turn it off only if a hosted service rejects it.")
+                    Text("A thinking model asked for a motion can spend its whole budget reasoning and answer with nothing, measured at 725 seconds and an empty reply. This sends reasoning_effort: none, which local servers honour. Turn it off only if a hosted service rejects it.")
                         .font(.caption).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     SecureField("Bearer token, if it needs one", text: Binding(
                         get: { endpoint.apiKey ?? "" },
                         set: { endpoint.apiKey = $0.isEmpty ? nil : $0 }))
-                    Text("Measured on a Raspberry Pi 5, CPU only: a 7.5B Gemma at Q4 took 766 seconds to write one motion — about a quarter of a token a second. A 2B model on the same board is several times quicker. The default timeout allows for the slow case on purpose; the fix for the wait is a smaller model, not a shorter timeout.")
+                    Text("Measured on a Raspberry Pi 5, CPU only: a 7.5B Gemma at Q4 took 766 seconds to write one motion, about a quarter of a token a second. A 2B model on the same board is several times quicker. The default timeout allows for the slow case on purpose; the fix for the wait is a smaller model, not a shorter timeout.")
                         .font(.caption).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

@@ -794,7 +794,7 @@ struct IntentAuthorView: View {
         } header: {
             SectionHeading(text: "Keyframe")
         } footer: {
-            Text("Pick a moment, then move the joints. The robot above shows the keyframe you are editing. A new one holds whatever the motion was already doing at that instant — every pose stays pinned, though the curve between them re-eases, because each span is smoothed on its own.")
+            Text("Pick a moment, then move the joints. The robot above shows the keyframe you are editing. A new one holds whatever the motion was already doing at that instant. Every pose stays pinned, though the curve between them re-eases, because each span is smoothed on its own.")
                 .foregroundStyle(Theme.textSecondary)
         }
         .listRowBackground(Theme.surfacePrimary)
@@ -1186,7 +1186,7 @@ struct IntentAuthorView: View {
         } header: {
             SectionHeading(text: "Keyframes")
         } footer: {
-            Text("Between keyframes the robot is interpolated with smoothstep — it arrives and leaves at rest. A linear blend would change speed instantly at every keyframe, and a servo asked to do that answers with a jolt the balance controller then has to absorb.")
+            Text("Between keyframes the robot is interpolated with smoothstep: it arrives and leaves at rest. A linear blend would change speed instantly at every keyframe, and a servo asked to do that answers with a jolt the balance controller then has to absorb.")
                 .foregroundStyle(Theme.textSecondary)
         }
         .listRowBackground(Theme.surfacePrimary)
@@ -1302,7 +1302,7 @@ struct IntentAuthorView: View {
             .listRowBackground(Theme.surfacePrimary)
         }
         Section {
-            Text("Every authored move in this app — step_up, lever_up, riser_up, climb — was written this way and searched against a real step, and all four get up their flight 0 times in 16. Authoring is the easy half.")
+            Text("Every authored move in this app (step_up, lever_up, riser_up, climb) was written this way and searched against a real step, and all four get up their flight 0 times in 16. Authoring is the easy half.")
                 .font(.caption).foregroundStyle(Theme.textSecondary)
         } header: {
             SectionHeading(text: "Before you run it")

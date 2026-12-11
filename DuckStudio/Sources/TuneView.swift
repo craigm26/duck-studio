@@ -315,7 +315,7 @@ struct TuneView: View {
         } header: {
             SectionHeading(text: "Not scored · \(run.refusals.count)")
         } footer: {
-            Text("Named rather than dropped. A shorter list is not a better one — it is the "
+            Text("Named rather than dropped. A shorter list is not a better one. It is the "
                + "same list with the inconvenient half taken out.")
                 .font(.caption)
                 .foregroundStyle(Theme.textTertiary)

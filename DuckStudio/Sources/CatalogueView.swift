@@ -122,7 +122,7 @@ struct CatalogueView: View {
                     }
                 } footer: {
                     Text(isPolicySource
-                         ? "Opening one downloads it and fingerprints its weights. That is the only thing that decides whether a file is a policy you already hold — upstream ships two of these under names this app carries differently."
+                         ? "Opening one downloads it and fingerprints its weights. That is the only thing that decides whether a file is a policy you already hold. Upstream ships two of these under names this app carries differently."
                          : "These are the training environments. Every reward weight and tolerance in an intent's Reward panel is read out of these files.")
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -138,7 +138,7 @@ struct CatalogueView: View {
             // The claim the section was making is worth keeping; the extra door
             // was teaching the wrong shape.
             Section {
-                Text("Pollen are not the only people training this robot any more. Other authors publish policies on Hugging Face, each with a manifest saying what its command block means — they are under Discover, beside this catalogue.")
+                Text("Pollen are not the only people training this robot any more. Other authors publish policies on Hugging Face, each with a manifest saying what its command block means. They are under Discover, beside this catalogue.")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

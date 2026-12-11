@@ -182,7 +182,7 @@ struct FindDuckView: View {
             // WHY A SCAN IS WORTH HAVING ON ITS OWN. Pollen's `duckctl scan`
             // deliberately connects to nothing for this reason, and it is
             // the command they reach for when a robot is unreachable.
-            Text("Scanning connects to nothing, so this works on a duck that is not answering anything else. The address comes out of the advertisement itself — which is the only way a listing can tell you where to ssh.")
+            Text("Scanning connects to nothing, so this works on a duck that is not answering anything else. The address comes out of the advertisement itself, which is the only way a listing can tell you where to ssh.")
                 .foregroundStyle(Theme.textSecondary)
         }
         .listRowBackground(Theme.surfacePrimary)

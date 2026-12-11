@@ -311,7 +311,7 @@ struct AutomationChatView: View {
                                     .font(.footnote).foregroundStyle(Theme.warning)
                             } else {
                                 Label(plan.isPossible
-                                      ? "It can do this — \(String(format: "%.0f s", plan.seconds))"
+                                      ? "It can do this in \(String(format: "%.0f s", plan.seconds))"
                                       : "It cannot do this",
                                       systemImage: plan.isPossible ? "checkmark.seal" : "xmark.octagon")
                                     .font(.footnote)
@@ -400,7 +400,7 @@ struct AutomationChatView: View {
                                 // "your Motions" was already asking somebody to
                                 // know that. An arrow is the shortest true way
                                 // to say where a thing went.
-                                Label("Kept — it is in Studio → Motions, under Plans.",
+                                Label("Kept. It is in Studio → Motions, under Plans.",
                                       systemImage: "checkmark.circle")
                                     .font(.caption).foregroundStyle(Theme.success)
                             }
@@ -413,7 +413,7 @@ struct AutomationChatView: View {
                             // tokens, so the card and the request cannot say
                             // different things about the same brief.
                             Label(request.isTrainable
-                                  ? "Worth training — \(request.rewards.count) rewards"
+                                  ? "Worth training: \(request.rewards.count) rewards"
                                   : "Not worth training",
                                   systemImage: request.isTrainable
                                   ? "checkmark.seal" : "xmark.octagon")
@@ -422,7 +422,7 @@ struct AutomationChatView: View {
                             Text("Forks \(request.base.rawValue)").font(.caption2)
                                 .foregroundStyle(Theme.textSecondary)
                             ForEach(request.rewards) { reward in
-                                Text("\(reward.function) × \(String(format: "%g", reward.weight)) — \(reward.reason)")
+                                Text("\(reward.function) × \(String(format: "%g", reward.weight)): \(reward.reason)")
                                     .font(.caption2).foregroundStyle(Theme.textSecondary)
                             }
                             ForEach(request.refusals, id: \.message) { refusal in
@@ -493,7 +493,7 @@ struct AutomationChatView: View {
                 // ONE PLACEHOLDER, NOT ONE PER TAB. It shows the range rather
                 // than one kind, because the point of losing the picker is that
                 // nobody has to know which kind theirs is.
-                TextField(routerQuestion ?? "Take a slow bow — or fetch the stick, or sit when something is close",
+                TextField(routerQuestion ?? "Take a slow bow, or fetch the stick, or sit when something is close",
                           text: $typed, axis: .vertical)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...3)

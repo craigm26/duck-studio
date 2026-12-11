@@ -145,7 +145,7 @@ struct PublishMotionView: View {
                 } header: {
                     SectionHeading(text: "Your Hugging Face token")
                 } footer: {
-                    Text("A WRITE token, from huggingface.co/settings/tokens. It is kept in the Keychain on this device and sent only to huggingface.co, as a header — never in an address this app prints or logs.")
+                    Text("A WRITE token, from huggingface.co/settings/tokens. It is kept in the Keychain on this device and sent only to huggingface.co, as a header, never in an address this app prints or logs.")
                         .foregroundStyle(Theme.textSecondary)
                 }
                 .listRowBackground(Theme.surfacePrimary)
@@ -248,7 +248,7 @@ struct PublishMotionView: View {
                     } header: {
                         SectionHeading(text: "What gets published")
                     } footer: {
-                        Text("A motion, not a policy — a list of poses with times. The card says so, and says what an authored motion does not promise: driven through the standing policy in simulation, leg offsets come out shallower than authored. Nobody has measured that on a robot.")
+                        Text("A motion, not a policy: a list of poses with times. The card says so, and says what an authored motion does not promise: driven through the standing policy in simulation, leg offsets come out shallower than authored. Nobody has measured that on a robot.")
                             .foregroundStyle(Theme.textSecondary)
                     }
                     .listRowBackground(Theme.surfacePrimary)

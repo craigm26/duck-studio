@@ -198,7 +198,7 @@ struct RobotBridgeView: View {
                 }
             }
             Picker("Point a slot at it", selection: $slot) {
-                Text("No slot — just the file").tag(DuckOfficialPolicies.Slot?.none)
+                Text("No slot, just the file").tag(DuckOfficialPolicies.Slot?.none)
                 ForEach(DuckOfficialPolicies.Slot.allCases, id: \.rawValue) { one in
                     Text("\(one.title) (\(one.rawValue))").tag(DuckOfficialPolicies.Slot?.some(one))
                 }

@@ -70,9 +70,22 @@ for name in sorted(os.listdir(src)):
             bad.append(f'{name}:{n}: venue = .real outside the explicit connect path')
         if name == 'DriveView.swift' and re.search(r'^\s*venue\s*=\s*outcome\.venue', code):
             continue
+# 3. THE WELCOME SAY-HI IS A TRACKED RUN. Its nod is the first motion a new
+#    duck gets, so it goes through `DuckRuns.sayHi`, which registers it and
+#    shows the Stop pill, never straight to `Onboarding.sayHi`.
+welcome = open(os.path.join(src, 'WelcomeView.swift'), encoding='utf-8').read()
+welcome_code = '\n'.join(l.split('//', 1)[0] for l in welcome.splitlines())
+if 'DuckRuns.shared.sayHi(on:' not in welcome_code:
+    bad.append('WelcomeView.swift: say-hi does not go through DuckRuns.sayHi (no Stop pill)')
+if re.search(r'\bOnboarding\.sayHi\s*\(', welcome_code):
+    bad.append('WelcomeView.swift: calls Onboarding.sayHi directly, untracked by the Stop pill')
+runs_src = open(os.path.join(src, 'StopPill.swift'), encoding='utf-8').read()
+m = re.search(r'func sayHi\(on peer: any DuckPeer\)[^{]*\{(.*?)\n    \}', runs_src, re.S)
+if not m or 'track(.command, on: peer)' not in m.group(1) or 'finished(token)' not in m.group(1):
+    bad.append('StopPill.swift: DuckRuns.sayHi does not track(.command) and finish its run')
 if bad:
     print('check_stop_pill: FAILED')
     print('\n'.join(bad))
     sys.exit(1)
-print('check_stop_pill: every sheet carries the Stop pill; no venue = .real.')
+print('check_stop_pill: every sheet carries the Stop pill; no venue = .real; say-hi is tracked.')
 PY

@@ -268,6 +268,19 @@ final class DuckRuns: ObservableObject {
         return await play(order, on: peer, ready: ready)
     }
 
+    /// The welcome sheet's say-hi: a nod and the hello sound, on the duck just connected. Opened
+    /// and registered like `run(_:on:)`, so the Stop pill shows for the whole nod and sound and a
+    /// Stop shuts the latch on the calls still to come and cancels the rest.
+    func sayHi(on peer: any DuckPeer) async -> Onboarding.SaidHi {
+        path.rearm()
+        let latched = LatchedPeer(peer, latch: path)
+        let work = Task { await Onboarding.sayHi(on: latched) }
+        let token = track(.command, on: peer) { work.cancel() }
+        let said = await work.value
+        finished(token)
+        return said
+    }
+
     /// Run one order with the latch already open.
     private func play(_ order: DuckOrder, on peer: any DuckPeer,
                       ready: DuckOrder.Readiness) async -> DuckOrderRunner.Ended {

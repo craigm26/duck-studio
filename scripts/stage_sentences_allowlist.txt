@@ -31,10 +31,10 @@ DuckStage.swift|Drag to orbit · pinch to zoom · double-tap to reset
 DuckStage.swift|The trunk position, the ground clearance and how to move the camera.
 DriveView.swift|Settings
 DriveView.swift|no joint within 10° of a stop
-DriveView.swift|On its side — Reset puts it back
+DriveView.swift|On its side. Reset puts it back
 DriveView.swift|Set up a bench
 DriveView.swift|Pick a bench to drive against. This iPhone is one; a machine on your network is another.
-DriveView.swift|Stop zeroes the command and lets the duck settle under it — if it falls over stopping, that is the policy. Reset puts it back on its feet, which is not something a robot can do for itself.
+DriveView.swift|Stop zeroes the command and lets the duck settle under it. If it falls over stopping, that is the policy. Reset puts it back on its feet, which is not something a robot can do for itself.
 DriveView.swift|Stop and Reset
 DriveView.swift|Manage benches
 DriveView.swift|Controller
@@ -59,7 +59,7 @@ IntentAuthorView.swift|More
 IntentAuthorView.swift|It goes from the list and from this iPhone. This cannot be undone.
 IntentAuthorView.swift|Forgets the deleted scene and poses against nothing.
 IntentAuthorView.swift|Keyframe
-IntentAuthorView.swift|Pick a moment, then move the joints. The robot above shows the keyframe you are editing. A new one holds whatever the motion was already doing at that instant — every pose stays pinned, though the curve between them re-eases, because each span is smoothed on its own.
+IntentAuthorView.swift|Pick a moment, then move the joints. The robot above shows the keyframe you are editing. A new one holds whatever the motion was already doing at that instant. Every pose stays pinned, though the curve between them re-eases, because each span is smoothed on its own.
 IntentAuthorView.swift|Handles on the stage
 IntentAuthorView.swift|Change it
 IntentAuthorView.swift|Describe a change
@@ -72,12 +72,12 @@ IntentAuthorView.swift|What changed
 IntentAuthorView.swift|Puts the robot above at this moment.
 IntentAuthorView.swift|Move it
 IntentAuthorView.swift|Keyframes
-IntentAuthorView.swift|Between keyframes the robot is interpolated with smoothstep — it arrives and leaves at rest. A linear blend would change speed instantly at every keyframe, and a servo asked to do that answers with a jolt the balance controller then has to absorb.
+IntentAuthorView.swift|Between keyframes the robot is interpolated with smoothstep: it arrives and leaves at rest. A linear blend would change speed instantly at every keyframe, and a servo asked to do that answers with a jolt the balance controller then has to absorb.
 IntentAuthorView.swift|Add half a second on the end
 IntentAuthorView.swift|Nothing to flag. Every pose is inside its travel and nothing moves faster than the recorded corpus does.
 IntentAuthorView.swift|Checks
 IntentAuthorView.swift|These are the things a phone can check: travel, ordering, and how fast a joint is asked to move against what the recorded corpus actually does. What it cannot check is whether the robot stays up, because that needs physics.
-IntentAuthorView.swift|Every authored move in this app — step_up, lever_up, riser_up, climb — was written this way and searched against a real step, and all four get up their flight 0 times in 16. Authoring is the easy half.
+IntentAuthorView.swift|Every authored move in this app (step_up, lever_up, riser_up, climb) was written this way and searched against a real step, and all four get up their flight 0 times in 16. Authoring is the easy half.
 IntentAuthorView.swift|Before you run it
 JointHandleOverlay.swift|\(target.count)
 
@@ -143,7 +143,7 @@ TuneView.swift|The other search
 TuneView.swift|Scored on
 TuneView.swift|Every weight is \(DuckTuner.configFile)'s own, read from the same place the 
 TuneView.swift|Not scored · \(run.refusals.count)
-TuneView.swift|Named rather than dropped. A shorter list is not a better one — it is the 
+TuneView.swift|Named rather than dropped. A shorter list is not a better one. It is the 
 TuneView.swift|Asking this bench whether it can score a search…
 TuneView.swift|Start the search
 TuneView.swift|Stop

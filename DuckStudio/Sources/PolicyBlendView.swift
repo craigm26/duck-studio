@@ -214,7 +214,7 @@ struct PolicyBlendView: View {
                 } header: {
                     SectionHeading(text: "Run it somewhere with physics")
                 } footer: {
-                    Text("Six seconds, commanded forward at vx 0.5 — below about 0.3 the walking "
+                    Text("Six seconds, commanded forward at vx 0.5. Below about 0.3 the walking "
                        + "policy simply stands, and two ducks standing still look alike.")
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

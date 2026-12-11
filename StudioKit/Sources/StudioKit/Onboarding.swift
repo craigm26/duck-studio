@@ -1,4 +1,5 @@
 import Foundation
+import DuckKit
 
 /// The welcome sheet a person sees on a fresh install: every sentence it says,
 /// and where each answer leads.
@@ -31,7 +32,7 @@ public enum Onboarding {
         case wifiHelp
         /// Finding the duck without typing.
         case find
-        /// Quack, and "Did your duck just quack?"
+        /// A nod you can see (and a hello sound), and "Did your duck just nod?"
         case sayHi
         /// One large Stand up button.
         case standUp
@@ -43,7 +44,7 @@ public enum Onboarding {
         case onWifi, notOnWifi
         case openPollensApp, doneThat
         case lookForMyDuck, practiceInstead
-        case quacked, notMine
+        case nodded, didNotNod, notMine
         case standUp
     }
 
@@ -105,8 +106,9 @@ public enum Onboarding {
                        Choice(.practiceInstead, "Use the Practice duck for now")]),
         Page(id: .sayHi,
              title: "Say hi",
-             body: "Studio just asked your duck to quack.",
-             choices: [Choice(.quacked, "Yes", prominent: true),
+             body: "Studio just asked your duck to nod.",
+             choices: [Choice(.nodded, "Yes", prominent: true),
+                       Choice(.didNotNod, "No"),
                        Choice(.notMine, "That's not mine")]),
         Page(id: .standUp,
              title: "Your duck is ready",
@@ -118,8 +120,18 @@ public enum Onboarding {
         pages.first { $0.id == id }!
     }
 
-    /// The question on the say-hi page, under the quack.
-    public static let didItQuack = "Did your duck just quack?"
+    /// The question on the say-hi page, under the nod.
+    ///
+    /// A NOD, NOT A QUACK, SO NOBODY HAS TO HEAR IT. A sound alone asks a person who cannot hear
+    /// it to guess; a head moving is something every person in the room can see.
+    public static let didItNod = "Did your duck just nod?"
+    /// Under the question when no nod went out (this duck reported no nod move, or it said no to
+    /// one): the duck may only have made a sound, so the page says what to look for.
+    public static let nothingMoved = "Nothing moved? Tap No and try again."
+    /// When the duck took neither the nod nor the sound and gave no reason.
+    public static let noAnswer = "Your duck did not answer."
+    /// The question after a No: Studio asked again, and the page never assumes it worked.
+    public static let askedAgain = "Studio asked again. Did your duck nod this time?"
 
     // MARK: Routing
 
@@ -130,6 +142,9 @@ public enum Onboarding {
         case controller(onPracticeDuck: Bool)
         /// Hand over to Pollen's app; the sheet stays where it is.
         case openPollensApp
+        /// Stay on this page and ask the duck again. "No" on the say-hi page: nothing is assumed
+        /// to have happened, and the next page waits for a Yes.
+        case askAgain
     }
 
     /// The Duck sheet's "Add your duck" row starts here: the person already
@@ -149,7 +164,8 @@ public enum Onboarding {
         case (.wifiHelp, .doneThat): return .page(.find)
         case (.find, .lookForMyDuck): return .page(.sayHi)
         case (.find, .practiceInstead): return .controller(onPracticeDuck: true)
-        case (.sayHi, .quacked): return .page(.standUp)
+        case (.sayHi, .nodded): return .page(.standUp)
+        case (.sayHi, .didNotNod): return .askAgain
         case (.sayHi, .notMine): return .page(.find)
         // Onboarding is an explicit connect action, so this venue switch is
         // allowed (Rules across all modes).
@@ -165,12 +181,89 @@ public enum Onboarding {
     /// FOUR PRESSES, AND THE BRIDGE CODE IS NOT ONE OF THEM. A fresh install has no code, and
     /// `look()` connects by itself only with one saved, so the code the bridge printed is typed
     /// on the Find page first (the plan's "zero typing" is not met), or the found duck takes one
-    /// more tap. Nothing that keeps the duck safe was cut: the quack still asks "is this yours?"
+    /// more tap. Nothing that keeps the duck safe was cut: the nod still asks "is this yours?"
     /// and Stand up is still its own press.
     public static let tapsToStand: [(PageID, ChoiceID)] = [
         (.haveDuck, .yesItsHere), (.find, .lookForMyDuck),
-        (.sayHi, .quacked), (.standUp, .standUp),
+        (.sayHi, .nodded), (.standUp, .standUp),
     ]
+
+    // MARK: Saying hi
+
+    /// Move names that read as a nod, best first.
+    ///
+    /// UNVERIFIED FOR A STOCK DUCK. No source read for this file says which of these a production
+    /// Microduck reports in `robot.skills`, so the names live here, in one place, and only a name
+    /// the duck itself reported is ever sent. With none, the page falls back to the hello sound and
+    /// says `nothingMoved`, so a person who cannot hear the sound is told to look rather than left
+    /// guessing.
+    public static let nodSkillNames = ["nod", "yes"]
+
+    /// The first nod name this duck reported, or nil.
+    public static func nodSkill(in skills: [String]) -> String? {
+        nodSkillNames.first { skills.contains($0) }
+    }
+
+    /// What the say-hi page asked the duck for, and what it said.
+    public enum SaidHi: Equatable, Sendable {
+        /// `robot.do` with this nod went out and the duck took it. The hello sound went too.
+        case nodAsked(String)
+        /// No nod went out (none reported, the link does not carry `robot.do`, or the duck said
+        /// no to it); the hello sound did.
+        case soundOnly
+        /// Nothing went out that the duck took. The reason is the duck's own, in plain words.
+        case refused(String)
+
+        /// Whether the page shows `nothingMoved` under its question.
+        public var showsNothingMoved: Bool {
+            if case .nodAsked = self { return false }
+            return true
+        }
+    }
+
+    /// Ask the duck to nod and say hello: `robot.skills` to find a nod, then `robot.do` with it,
+    /// then `robot.sound` `greet`.
+    ///
+    /// NO `robot.init`, NO `robot.enable`. Standing the duck up is its own press on the next page,
+    /// so this sends only the one move and the sound, and a duck that says no to a move while it
+    /// is not standing is reported as `soundOnly`, not argued with. It never sends
+    /// `robot.relax`, and it never claims a nod the duck did not take.
+    public static func sayHi(on peer: any DuckPeer) async -> SaidHi {
+        var names: [String] = []
+        if peer.reach.contains(.skills),
+           let reply = try? await peer.call(.skills), reply.failure == nil, let raw = reply.result {
+            names = TalkToDuck.skillNames(fromSkillsAnswer: raw)
+        }
+        var nodded: String?
+        var why: String?
+        if peer.reach.contains(.doSkill), let nod = nodSkill(in: names) {
+            do {
+                // robotd answers robot.do with an IntentResult: a refusal is a normal result,
+                // {"accepted": false, "reason": ...}, not an error. Only accepted == true is a nod.
+                let answer = RobotIntentAnswer.read(try await peer.call(.doSkill(nod)))
+                if answer.accepted { nodded = nod } else { why = answer.reason ?? "The duck did not take the nod." }
+            } catch {
+                why = said(error)
+            }
+        }
+        var sounded = false
+        if peer.reach.contains(.sound) {
+            do {
+                let answer = RobotIntentAnswer.read(try await peer.call(.sound(.greet)))
+                if answer.accepted { sounded = true } else { why = why ?? answer.reason ?? "The duck did not take the sound." }
+            } catch {
+                why = why ?? said(error)
+            }
+        }
+        if let nodded { return .nodAsked(nodded) }
+        if sounded { return .soundOnly }
+        return .refused(why ?? noAnswer)
+    }
+
+    /// A thrown call in plain words: the latch's own sentence after a Stop.
+    static func said(_ error: Error) -> String {
+        (error as? LatchedPeer.Refused)?.message ?? error.localizedDescription
+    }
 
     // MARK: Finding the duck
 
@@ -307,7 +400,7 @@ public enum Onboarding {
 
     /// Every sentence in the sheet, for the tests that read them.
     public static var allWords: [String] {
-        var all = [companionLine, didItQuack, lookingSaid, foundNoDuck, found("Puddle"),
+        var all = [companionLine, didItNod, nothingMoved, askedAgain, noAnswer, lookingSaid, foundNoDuck, found("Puddle"),
                    localNetworkDeclined, openSettings, sittingRefusal, siriTip,
                    makeItYoursTitle, makeItYoursSkip, practiceDuck, connecting, reconnect,
                    standRefused(because: "it is busy")]

@@ -3,8 +3,10 @@ import Foundation
 /// Driving the duck with your face: the front TrueDepth camera reads where your head points and two
 /// deliberate expressions, and this turns them into the same two thumb sticks a person's hands make.
 ///
-/// THE TECHNIQUE IS HEARAURA'S GRAFT ASSIST, MOVED HERE. Look to aim, raise your eyebrows to say
-/// "go", open your mouth wide to say "stop". It is an input for a person who cannot hold a phone and
+/// BASED ON HEARAURA'S GRAFT ASSIST; THRESHOLDS DIFFER. The mouth and eyebrow thresholds in
+/// `Tuning` are this file's own and do not match GraftAssist's, so a number tuned in one app does
+/// not carry to the other. Look to aim, raise your eyebrows to say "go", open your mouth wide to
+/// say "stop". It is an input for a person who cannot hold a phone and
 /// work two sticks at once, and for anyone whose hands are busy with the duck.
 ///
 /// IT MAKES STICKS AND NOTHING ELSE. What leaves this file is a `DuckDrive.Sticks`, so
