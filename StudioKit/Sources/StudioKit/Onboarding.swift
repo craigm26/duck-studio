@@ -238,8 +238,10 @@ public enum Onboarding {
         var why: String?
         if peer.reach.contains(.doSkill), let nod = nodSkill(in: names) {
             do {
-                let reply = try await peer.call(.doSkill(nod))
-                if let failure = reply.failure { why = failure.says } else { nodded = nod }
+                // robotd answers robot.do with an IntentResult: a refusal is a normal result,
+                // {"accepted": false, "reason": ...}, not an error. Only accepted == true is a nod.
+                let answer = RobotIntentAnswer.read(try await peer.call(.doSkill(nod)))
+                if answer.accepted { nodded = nod } else { why = answer.reason ?? "The duck did not take the nod." }
             } catch {
                 why = said(error)
             }
@@ -247,8 +249,8 @@ public enum Onboarding {
         var sounded = false
         if peer.reach.contains(.sound) {
             do {
-                let reply = try await peer.call(.sound(.greet))
-                if let failure = reply.failure { why = why ?? failure.says } else { sounded = true }
+                let answer = RobotIntentAnswer.read(try await peer.call(.sound(.greet)))
+                if answer.accepted { sounded = true } else { why = why ?? answer.reason ?? "The duck did not take the sound." }
             } catch {
                 why = why ?? said(error)
             }

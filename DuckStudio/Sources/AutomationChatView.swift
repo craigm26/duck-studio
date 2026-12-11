@@ -311,7 +311,7 @@ struct AutomationChatView: View {
                                     .font(.footnote).foregroundStyle(Theme.warning)
                             } else {
                                 Label(plan.isPossible
-                                      ? "It can do this — \(String(format: "%.0f s", plan.seconds))"
+                                      ? "It can do this in \(String(format: "%.0f s", plan.seconds))"
                                       : "It cannot do this",
                                       systemImage: plan.isPossible ? "checkmark.seal" : "xmark.octagon")
                                     .font(.footnote)
@@ -413,7 +413,7 @@ struct AutomationChatView: View {
                             // tokens, so the card and the request cannot say
                             // different things about the same brief.
                             Label(request.isTrainable
-                                  ? "Worth training — \(request.rewards.count) rewards"
+                                  ? "Worth training: \(request.rewards.count) rewards"
                                   : "Not worth training",
                                   systemImage: request.isTrainable
                                   ? "checkmark.seal" : "xmark.octagon")
@@ -422,7 +422,7 @@ struct AutomationChatView: View {
                             Text("Forks \(request.base.rawValue)").font(.caption2)
                                 .foregroundStyle(Theme.textSecondary)
                             ForEach(request.rewards) { reward in
-                                Text("\(reward.function) × \(String(format: "%g", reward.weight)) — \(reward.reason)")
+                                Text("\(reward.function) × \(String(format: "%g", reward.weight)): \(reward.reason)")
                                     .font(.caption2).foregroundStyle(Theme.textSecondary)
                             }
                             ForEach(request.refusals, id: \.message) { refusal in

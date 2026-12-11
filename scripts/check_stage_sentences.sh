@@ -247,13 +247,16 @@ done
 [ $listing -eq 1 ] && exit 0
 
 # THE DASH RULE, OVER EVERY SCREEN AND NOT ONLY THE ONES LISTED ABOVE. No em
-# dash and no en dash in a sentence a person reads, the same rule the site's
-# scripts/check_site_claims.sh holds its pages to (its "Dashes" check). It reads
-# the same call shapes as the allow-list scan, including both branches of a
-# ternary, in every file under DuckStudio/Sources, and it has NO allow-list: a
-# dash is replaced with a full stop, a colon or a comma, and a range is written
-# "0.7 to 1.3". It does not see a literal on a continuation line
-# (`+ "... — ..."`) or a kit string; StudioKit's own tests read those.
+# dash and no en dash in a literal drawn DIRECTLY in a call shape, the same rule
+# the site's scripts/check_site_claims.sh holds its pages to (its "Dashes"
+# check). It reads the same call shapes as the allow-list scan, any line that
+# opens one of them, and both branches of a ternary split over lines, in every
+# file under DuckStudio/Sources, and it has NO allow-list: a dash is replaced
+# with a full stop, a colon or a comma, and a range is written "0.7 to 1.3".
+# WHAT IT DOES NOT SEE: a sentence held in a variable or a property and drawn
+# later (`model.status = "... — ..."`), a literal on a continuation line
+# (`+ "... — ..."`), and kit strings (StudioKit's own tests read those). Those
+# still carry dashes today; this rule does not claim them.
 dashes=0
 for file in "$SRC"/*.swift; do
   set +e
@@ -264,11 +267,19 @@ for file in "$SRC"/*.swift; do
     echo "BROKEN PATTERN in $(basename "$file"): $found"
     exit 2
   fi
-  # The ternary whose second branch is on the next line, as the scan above reads it.
+  # Two shapes the literal regex above cannot read, so they are read by line:
+  # - a line that opens a call shape and has a dash anywhere in its code (not a
+  #   `//` comment). This catches a literal with a string nested in an
+  #   interpolation, `Text("\(String(format: "%g", x)) — \(y)")`, where the
+  #   inner quote ends the regex's literal early.
+  # - a ternary split over lines: after an opener, every following line that
+  #   starts with `?` or `:` and a quote, whichever branch it is.
   set +e
   dangling=$(awk -v openers="$OPENERS" '
-    $0 ~ openers "[^\"]*\\?[[:space:]]*\"" { pending = 1; next }
-    pending && /^[[:space:]]*:[[:space:]]*"/ { print NR ":" $0; pending = 0; next }
+    function code(l) { sub(/^[[:space:]]*\/\/.*/, "", l); sub(/[[:space:]]\/\/ .*$/, "", l); return l }
+    { c = code($0) }
+    c ~ openers { if (c ~ /—|–/) print NR ":" $0; pending = 1; next }
+    pending && c ~ /^[[:space:]]*[?:][[:space:]]*"/ { print NR ":" $0; next }
     { pending = 0 }
   ' "$file")
   set -e
@@ -294,7 +305,8 @@ if [ $status -eq 0 ]; then
   echo "  all $allowed of them in $ALLOW."
   echo "  Every one of those is a sentence NO TEST READS. The list only shrinks:"
   echo "  move a line into StudioKit with a test and delete its entry here."
-  echo "  No em or en dash in any screen's literals."
+  echo "  No em or en dash in a literal drawn directly in a call shape"
+  echo "  (sentences held in variables are not read by this rule)."
 else
   echo
   echo "Put the sentence in StudioKit beside a test that reads it letter by"

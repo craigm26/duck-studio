@@ -66,7 +66,7 @@ struct TrickRunView: View {
                         // `warning` rather than `.green`/`.orange`, so the pair
                         // is one the contrast tests have seen.
                         Label(last.landed
-                              ? "\(last.trick.name) landed — \(last.scored) points"
+                              ? "\(last.trick.name) landed: \(last.scored) points"
                               : "\(last.trick.name) missed. Combo lost.",
                               systemImage: last.landed ? "checkmark.seal" : "xmark.circle")
                             .font(.footnote)

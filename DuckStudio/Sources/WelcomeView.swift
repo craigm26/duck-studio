@@ -258,11 +258,9 @@ struct WelcomeView: View {
         greeting = true
         defer { greeting = false }
         saidHi = nil
-        // The person's own press brought them here, so the latch opens as `DuckRuns.run` opens it,
-        // and a Stop pressed while the duck answers shuts it on the calls still to come.
-        let runs = DuckRuns.shared
-        runs.path.rearm()
-        let said = await Onboarding.sayHi(on: LatchedPeer(peer, latch: runs.path))
+        // The person's own press brought them here, so the latch opens as `DuckRuns.run` opens it.
+        // The say-hi is a tracked run: the Stop pill shows while the duck nods and answers.
+        let said = await DuckRuns.shared.sayHi(on: peer)
         saidHi = said
         if case .refused(let why) = said { problem = why }
     }

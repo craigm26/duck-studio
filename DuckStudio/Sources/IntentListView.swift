@@ -1319,7 +1319,7 @@ struct IntentPlayerView: View {
                 JointMomentRow(moment: moment)
             }
         } header: {
-            SectionHeading(text: String(format: "Right now — %.2f s", playhead))
+            SectionHeading(text: String(format: "Right now: %.2f s", playhead))
         } footer: {
             Explainer("Scrub the transport and these follow. The sign is the direction: positive is toward the joint's positive travel, and the achieved motion is shown, not the command — a clamped servo is doing something different from what it was told.")
         }

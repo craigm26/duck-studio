@@ -222,6 +222,27 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(duck.sent, [.skills, .doSkill("nod"), .sound(.greet)])
     }
 
+    /// The real wire's refusal: robot.do answers {"accepted": false, "reason": ...} as a normal
+    /// result, not an error. That is not a nod, and the page says to look.
+    func testANodAnsweredAcceptedFalseIsNotANod() async {
+        let duck = HiDuck(skills: #"{"skills":[{"name":"nod"}]}"#,
+                          answers: [.doSkill: #"{"accepted":false,"reason":"not standing"}"#])
+        let said = await Onboarding.sayHi(on: duck)
+        XCTAssertEqual(said, .soundOnly)
+        XCTAssertTrue(said.showsNothingMoved)
+        XCTAssertEqual(duck.sent, [.skills, .doSkill("nod"), .sound(.greet)])
+    }
+
+    /// Both answered accepted:false: nothing was taken, and the duck's own reason is shown.
+    func testNodAndSoundBothAcceptedFalseIsRefusedWithTheReason() async {
+        let duck = HiDuck(skills: #"{"skills":[{"name":"nod"}]}"#,
+                          answers: [.doSkill: #"{"accepted":false,"reason":"not standing"}"#,
+                                    .sound: #"{"accepted":false,"reason":"muted"}"#])
+        let said = await Onboarding.sayHi(on: duck)
+        XCTAssertEqual(said, .refused("not standing"))
+        XCTAssertTrue(said.showsNothingMoved)
+    }
+
     /// After a Stop and no re-arm, the latch keeps the nod and the sound off the wire.
     func testALatchedStopKeepsTheNodOffTheWire() async {
         let duck = HiDuck(skills: #"{"skills":[{"name":"nod"}]}"#)
@@ -256,10 +277,13 @@ final class OnboardingTests: XCTestCase {
         let reach = DuckMethod.reach(for: .bridge)
         private let skills: String
         private let refuse: Set<DuckMethod>
+        private let answers: [DuckMethod: String]
         private let lock = NSLock()
         private var _sent: [DuckCall] = []
         var sent: [DuckCall] { lock.lock(); defer { lock.unlock() }; return _sent }
-        init(skills: String, refuse: Set<DuckMethod> = []) { self.skills = skills; self.refuse = refuse }
+        init(skills: String, refuse: Set<DuckMethod> = [], answers: [DuckMethod: String] = [:]) {
+            self.skills = skills; self.refuse = refuse; self.answers = answers
+        }
 
         func call(_ c: DuckCall) async throws -> DuckReply {
             try vet(c, asNotification: false)
@@ -267,7 +291,7 @@ final class OnboardingTests: XCTestCase {
             if refuse.contains(c.method) {
                 return DuckReply(id: 1, result: nil, failure: .init(code: -32000, message: "not now"))
             }
-            let body = c == .skills ? skills : #"{"accepted":true}"#
+            let body = c == .skills ? skills : (answers[c.method] ?? #"{"accepted":true}"#)
             return DuckReply(id: 1, result: Data(body.utf8), failure: nil)
         }
 

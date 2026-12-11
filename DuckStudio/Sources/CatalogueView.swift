@@ -122,7 +122,7 @@ struct CatalogueView: View {
                     }
                 } footer: {
                     Text(isPolicySource
-                         ? "Opening one downloads it and fingerprints its weights. That is the only thing that decides whether a file is a policy you already hold — upstream ships two of these under names this app carries differently."
+                         ? "Opening one downloads it and fingerprints its weights. That is the only thing that decides whether a file is a policy you already hold. Upstream ships two of these under names this app carries differently."
                          : "These are the training environments. Every reward weight and tolerance in an intent's Reward panel is read out of these files.")
                         .foregroundStyle(Theme.textSecondary)
                 }
