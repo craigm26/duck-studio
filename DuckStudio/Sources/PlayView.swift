@@ -199,7 +199,7 @@ struct PlayView: View {
                     .buttonStyle(.bordered)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
                 MicButton(listener: listener,
-                          onStop: { model.cancelReaction() },
+                          onStop: { model.stopWord() },
                           onFinal: { model.hear($0, spoken: true) })
             }
             ScrollView(.horizontal, showsIndicators: false) {
@@ -224,15 +224,20 @@ struct PlayView: View {
                 }
             }
             if model.needsGo {
-                Button(PlayWords.go) { model.goReaction() }
-                    .buttonStyle(.primaryActionMoves)
+                if let request = model.talk.approvalRequest, let approver = PlanApproval.approver {
+                    approver.card(for: request) { model.approved($0) }
+                } else {
+                    Button(PlayWords.go) { model.goReaction() }
+                        .buttonStyle(.primaryActionMoves)
+                }
             }
+            if let approver = PlanApproval.approver { approver.settingsRow() }
         }
         .onChange(of: model.listenRequested) { _, asked in
             guard asked else { return }
             model.listenRequested = false
             model.session.say(PlayWords.listening)
-            Task { await listener.start(onStop: { model.cancelReaction() },
+            Task { await listener.start(onStop: { model.stopWord() },
                                         onFinal: { model.hear($0, spoken: true) }) }
         }
     }
@@ -417,6 +422,19 @@ final class PlayModel: ObservableObject {
     }
 
     func stopCountdown() { countdown?.cancel() }
+
+    /// The approver's card answered: a receipt runs the step, nil cancels it.
+    func approved(_ receipt: PlanApprovalReceipt?) {
+        needsGo = false
+        guard let receipt else { cancelReaction(); return }
+        Task { await talk.approved(receipt) }
+    }
+
+    /// A stop word: cancel the waiting step, and tell an approver that keeps a hold.
+    func stopWord() {
+        cancelReaction()
+        PlanApproval.approver?.stop(reason: "stop_word")
+    }
 
     // MARK: - the clock
 

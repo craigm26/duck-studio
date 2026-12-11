@@ -92,7 +92,14 @@ else
 fi
 
 # xcodegen is the source of truth; the .xcodeproj is gitignored + regenerated.
-xcodegen generate
+# The private build overlay, when the tarball carried one (docs/build-overlay.md).
+if [ -f project.overlay.yml ]; then
+  echo "overlay: on (project.overlay.yml)"
+  xcodegen generate --spec project.overlay.yml
+else
+  echo "overlay: off"
+  xcodegen generate
+fi
 
 # See scripts/mac_compile_check.py for why these two flags and the Metal
 # toolchain are needed: mlx-swift ships a build-tool plugin and Metal shaders.

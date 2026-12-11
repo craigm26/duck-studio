@@ -120,6 +120,11 @@ enum DuckStudioLaunch {
             dispatchMain()
         }
         #endif
+        // A build overlay, when one is compiled in (docs/build-overlay.md). This
+        // repository's own build has none.
+        #if DUCKSTUDIO_OVERLAY
+        BuildOverlay.install()
+        #endif
         DuckStudioApp.main()
     }
 }

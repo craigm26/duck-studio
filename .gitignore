@@ -9,3 +9,7 @@ __pycache__/
 scripts/upstream_gate/trgen/Package.resolved
 scripts/upstream_gate/manifests/Package.resolved
 tools/skate-places/cache/
+
+# The private build overlay, copied in by the build scripts (docs/build-overlay.md).
+DuckStudio/Overlay/
+DuckStudio/project.overlay.yml
