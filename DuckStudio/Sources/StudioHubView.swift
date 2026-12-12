@@ -78,6 +78,9 @@ struct StudioHubView: View {
         // THE HUB, ONE LEVEL DOWN FROM THE CONTROLLER (docs/plans/native-first-redesign.md, Tab 3).
         // Make, Behaviours, Train, Measure, Learn, Settings. Train (but Compare) and Measure show
         // only with expert tools on. Games moved to Moves; the Learn and Behaviours tabs folded in.
+        // EVERY ROW'S DESTINATION IS AN AnyView (build 119), for the stack reason written
+        // on `place(_:)`: twenty concrete screens in one List made a type deep enough that
+        // Studio needed over 256 KB of a phone's 1 MB main-thread stack just to draw.
         List {
             Section {
                 Toggle(isOn: expert) {
@@ -89,44 +92,60 @@ struct StudioHubView: View {
 
             Section {
                 NavigationLink {
-                    place(.motions)
+                    AnyView(
+                        place(.motions)
+                    )
                 } label: {
                     HubRow("Motions", StudioHubWords.motions, "figure.walk.motion")
                 }
                 NavigationLink {
-                    PlanEditorView(desk: nil, venue: .sim, engage: {}, models: models)
+                    AnyView(
+                        PlanEditorView(desk: nil, venue: .sim, engage: {}, models: models)
+                    )
                 } label: {
                     HubRow(PlanEditorWords.studioRow, StudioHubWords.plan, PlanEditorWords.studioRowSymbol)
                 }
                 NavigationLink {
-                    place(.draft)
+                    AnyView(
+                        place(.draft)
+                    )
                 } label: {
                     HubRow("Draft with words", StudioHubWords.draft, "text.bubble")
                 }
                 NavigationLink {
-                    place(.scenes)
+                    AnyView(
+                        place(.scenes)
+                    )
                 } label: {
                     HubRow("Scenes", StudioHubWords.scenes, "square.3.layers.3d")
                 }
                 NavigationLink {
-                    place(.roomMap)
+                    AnyView(
+                        place(.roomMap)
+                    )
                 } label: {
                     HubRow(RoomMap.title, RoomMap.rowLine, "map")
                 }
                 NavigationLink {
-                    DuckChessView(models: models)
+                    AnyView(
+                        DuckChessView(models: models)
+                    )
                 } label: {
                     HubRow("Sim Chess", StudioHubWords.simChess, "crown")
                 }
                 NavigationLink {
-                    DuckSoundsView()
+                    AnyView(
+                        DuckSoundsView()
+                    )
                 } label: {
                     HubRow("Duck sounds", "Hear and edit the duck's sounds.", "waveform")
                 }
 #if os(macOS)
                 // MIMIC IS MAC ONLY: never on a phone.
                 NavigationLink {
-                    place(.mimic)
+                    AnyView(
+                        place(.mimic)
+                    )
                 } label: {
                     HubRow(Mimic.studioRow, StudioHubWords.mimic, Mimic.studioRowSymbol)
                 }
@@ -139,7 +158,9 @@ struct StudioHubView: View {
 
             Section {
                 NavigationLink {
-                    place(.behaviours)
+                    AnyView(
+                        place(.behaviours)
+                    )
                 } label: {
                     HubRow("Behaviours", StudioHubWords.behaviours, "brain.head.profile")
                 }
@@ -151,35 +172,47 @@ struct StudioHubView: View {
             Section {
                 // COMPARE IS SHOWN EVEN WITH EXPERT TOOLS OFF: human feedback is for everyone.
                 NavigationLink {
-                    place(.preference)
+                    AnyView(
+                        place(.preference)
+                    )
                 } label: {
                     HubRow(CompareWords.studioRow, StudioHubWords.compare, CompareWords.studioRowSymbol)
                 }
                 if detail.shows(.training) {
                     NavigationLink {
-                        HubTrainingView { url in
-                            Imports.open(url, model: model, drafts: drafts, plans: plans)
-                        }
+                        AnyView(
+                            HubTrainingView { url in
+                                Imports.open(url, model: model, drafts: drafts, plans: plans)
+                            }
+                        )
                     } label: {
                         HubRow(HubTraining.rowTitle, StudioHubWords.hub, "cpu")
                     }
                     NavigationLink {
-                        place(.shoot)
+                        AnyView(
+                            place(.shoot)
+                        )
                     } label: {
                         HubRow(ShootWords.studioRow, StudioHubWords.shoot, ShootWords.studioRowSymbol)
                     }
                     NavigationLink {
-                        place(.tune)
+                        AnyView(
+                            place(.tune)
+                        )
                     } label: {
                         HubRow("Tune it on \(DeviceWords.current.this)", StudioHubWords.tune, "slider.horizontal.3")
                     }
                     NavigationLink {
-                        WeightSearchView(library: model, benches: benches)
+                        AnyView(
+                            WeightSearchView(library: model, benches: benches)
+                        )
                     } label: {
                         HubRow("Search its weights on \(DeviceWords.current.this)", StudioHubWords.weights, "brain")
                     }
                     NavigationLink {
-                        MoveSearchView(benches: benches, models: models)
+                        AnyView(
+                            MoveSearchView(benches: benches, models: models)
+                        )
                     } label: {
                         HubRow("Search a move's keyframes", StudioHubWords.moveSearch, "magnifyingglass")
                     }
@@ -195,32 +228,44 @@ struct StudioHubView: View {
             if detail.shows(.training) {
                 Section {
                     NavigationLink {
-                        place(.challenges)
+                        AnyView(
+                            place(.challenges)
+                        )
                     } label: {
                         HubRow(Challenge.listTitle, StudioHubWords.challenges, "trophy")
                     }
                     NavigationLink {
-                        place(.evaluations)
+                        AnyView(
+                            place(.evaluations)
+                        )
                     } label: {
                         HubRow(EvalTask.rowTitle, StudioHubWords.evaluations, "checklist")
                     }
                     NavigationLink {
-                        BenchSettingsView(store: benches)
+                        AnyView(
+                            BenchSettingsView(store: benches)
+                        )
                     } label: {
                         HubRow("Benches", "The physics benches this phone knows.", "server.rack")
                     }
                     NavigationLink {
-                        place(.measure)
+                        AnyView(
+                            place(.measure)
+                        )
                     } label: {
                         HubRow("Run on your network", StudioHubWords.measure, "wifi")
                     }
                     NavigationLink {
-                        MultiDuckView(model: model, benches: benches)
+                        AnyView(
+                            MultiDuckView(model: model, benches: benches)
+                        )
                     } label: {
                         HubRow(MultiDuck.studioRow, StudioHubWords.multiDuck, MultiDuck.studioRowSymbol)
                     }
                     NavigationLink {
-                        GhostDuckView()
+                        AnyView(
+                            GhostDuckView()
+                        )
                     } label: {
                         HubRow("Ghost duck", "Replays and the ghost duck's own modes.", "figure.walk.motion")
                     }
@@ -232,12 +277,16 @@ struct StudioHubView: View {
 
             Section {
                 NavigationLink {
-                    place(.learn)
+                    AnyView(
+                        place(.learn)
+                    )
                 } label: {
                     HubRow("Learn", StudioHubWords.learn, "graduationcap")
                 }
                 NavigationLink {
-                    SettingsView(detail: detail, models: models, benches: benches)
+                    AnyView(
+                        SettingsView(detail: detail, models: models, benches: benches)
+                    )
                 } label: {
                     HubRow("Settings", "Appearance, models, speech and feedback.", "gear")
                 }
@@ -269,7 +318,7 @@ struct StudioHubView: View {
         // whether they led to the same place. They did.
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink { SettingsView(detail: detail, models: models, benches: benches) } label: {
+                NavigationLink { AnyView(SettingsView(detail: detail, models: models, benches: benches)) } label: {
                     Image(systemName: "gear").accessibilityLabel(Text("Settings"))
                 }
             }
@@ -285,40 +334,72 @@ struct StudioHubView: View {
     /// `EndpointStore` behind it, drafting against a model the rest of the app
     /// has not got. `DriveView`'s own comment about `models:` is the same bug,
     /// already paid for once.
-    @ViewBuilder private func place(_ destination: StudioDestination) -> some View {
+    // ERASED ON PURPOSE (build 119). A @ViewBuilder switch over thirteen screens is a
+    // thirteen-deep generic type, and `navigationDestination` makes the Swift runtime
+    // resolve all of it when Studio first draws. On a phone the main thread has 1 MB of
+    // stack; in the simulator Studio needed over 512 KB of it, the likely cause of App
+    // Review's crash of 2.0 (117) and the same crash build 102
+    // fixed in DriveView. One AnyView per screen keeps the type flat.
+    private func place(_ destination: StudioDestination) -> AnyView {
         switch destination {
         case .motions:
-            IntentListView(models: models, benches: benches, plans: plans,
-                           store: scenes, model: model, drafts: drafts)
+            return AnyView(
+                IntentListView(models: models, benches: benches, plans: plans,
+                               store: scenes, model: model, drafts: drafts)
+            )
         case .scenes:
-            SceneListView(store: scenes, models: models, benches: benches)
+            return AnyView(
+                SceneListView(store: scenes, models: models, benches: benches)
+            )
         case .draft:
-            AutomationChatView(drafts: drafts, scenes: scenes, models: models,
-                               benches: benches, plans: plans, detail: detail)
+            return AnyView(
+                AutomationChatView(drafts: drafts, scenes: scenes, models: models,
+                                   benches: benches, plans: plans, detail: detail)
+            )
         case .measure:
-            RemoteRunView(model: model, scenes: scenes, drafts: drafts,
-                          models: models, benches: benches)
-        case .challenges:
-            ChallengeListView(drafts: drafts, scenes: scenes,
+            return AnyView(
+                RemoteRunView(model: model, scenes: scenes, drafts: drafts,
                               models: models, benches: benches)
+            )
+        case .challenges:
+            return AnyView(
+                ChallengeListView(drafts: drafts, scenes: scenes,
+                                  models: models, benches: benches)
+            )
         case .evaluations:
-            EvalListView(model: model, benches: benches, drafts: drafts,
-                         scenes: scenes, evals: evals, runner: evalRunner)
+            return AnyView(
+                EvalListView(model: model, benches: benches, drafts: drafts,
+                             scenes: scenes, evals: evals, runner: evalRunner)
+            )
         case .mimic:
-            PoseCaptureView(drafts: drafts, scenes: scenes, models: models, benches: benches)
+            return AnyView(
+                PoseCaptureView(drafts: drafts, scenes: scenes, models: models, benches: benches)
+            )
         case .tune:
-            TuneView(library: model, benches: benches, models: models)
+            return AnyView(
+                TuneView(library: model, benches: benches, models: models)
+            )
         case .preference:
-            CompareHubView(library: model, drafts: drafts, benches: benches)
+            return AnyView(
+                CompareHubView(library: model, drafts: drafts, benches: benches)
+            )
         case .shoot:
-            ShootLabView(benches: benches)
+            return AnyView(
+                ShootLabView(benches: benches)
+            )
         case .behaviours:
-            PolicyListView(model: model, scenes: scenes, drafts: drafts,
-                           models: models, benches: benches, detail: detail)
+            return AnyView(
+                PolicyListView(model: model, scenes: scenes, drafts: drafts,
+                               models: models, benches: benches, detail: detail)
+            )
         case .learn:
-            LearnView(detail: detail)
+            return AnyView(
+                LearnView(detail: detail)
+            )
         case .roomMap:
-            RoomMapView()
+            return AnyView(
+                RoomMapView()
+            )
         }
     }
 
@@ -388,31 +469,44 @@ struct StudioHubView: View {
     /// because Measure already opens this screen; the case stays so the switch
     /// still answers every id the pinned `usable` list holds, and so the test
     /// keeps meaning what it says.
-    @ViewBuilder private func destination(_ mode: LabCatalogue.Mode) -> some View {
+    // Erased for the same reason as `place(_:)`: a flat type, not a deep one.
+    private func destination(_ mode: LabCatalogue.Mode) -> AnyView {
         switch mode.id {
         case "bench":
-            RemoteRunView(model: model, scenes: scenes, drafts: drafts, models: models, benches: benches)
+            return AnyView(
+                RemoteRunView(model: model, scenes: scenes, drafts: drafts, models: models, benches: benches)
+            )
         case "ghost":
             // The games hub. Golf, fetch, follow me, the bow bridge, the trick
             // run, the slalom and the flamingo hold are all reached from inside
             // it, which is how they were arranged in OpenCastor and is right:
             // every one of them is the same ghost duck doing something else, so
             // seven rows here would be seven doors into one room.
-            GhostDuckView()
+            return AnyView(
+                GhostDuckView()
+            )
         case "soccer":
-            DuckSoccerView(library: model, drafts: drafts, benches: benches)
+            return AnyView(
+                DuckSoccerView(library: model, drafts: drafts, benches: benches)
+            )
         case "sounds":
-            DuckSoundsView()
+            return AnyView(
+                DuckSoundsView()
+            )
         case "room":
-            RoomCaptureView()
+            return AnyView(
+                RoomCaptureView()
+            )
         default:
             // Unreachable while `usable` is pinned by test to exactly the rows
             // this switch answers. It is a refusal rather than an EmptyView
             // because an empty push is the toolbar-less blank screen this app
             // has been bitten by before.
-            ContentUnavailableView("That mode has no screen yet",
-                                   systemImage: "questionmark.square.dashed",
-                                   description: Text("\(mode.name) is listed as usable but nothing is wired to it. That is a bug in this build, not something you did."))
+            return AnyView(
+                ContentUnavailableView("That mode has no screen yet",
+                                       systemImage: "questionmark.square.dashed",
+                                       description: Text("\(mode.name) is listed as usable but nothing is wired to it. That is a bug in this build, not something you did."))
+            )
         }
     }
 }
