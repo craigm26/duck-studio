@@ -124,16 +124,19 @@ struct PolicyListView: View {
                         .listRowBackground(cardSegment(first: true, last: true))
                 }
             }
-            installed
+            // EACH PART IS AN AnyView (build 119). Written out, the parts made one type deep
+            // enough that Behaviours needed over 256 KB of a phone's 1 MB main-thread stack
+            // to draw; see StudioHubView.place(_:). AnyView keeps List's sections.
+            AnyView(installed)
             if model.library.entries.isEmpty {
-                Section { emptyLibrary }
+                Section { AnyView(emptyLibrary) }
             }
             // RETRAIN IS A TRAINING TOOL: Learn's path leads to it.
             if detail.shows(.training) {
-                retrain
+                AnyView(retrain)
             }
-            discover
-            independence
+            AnyView(discover)
+            AnyView(independence)
         }
         .scrollContentBackground(.hidden)
         // THE RECESSED GROUND, WHICH IS WHAT THIS TOKEN IS FOR. Grouped
@@ -178,8 +181,8 @@ struct PolicyListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if model.library.runnableCount >= 2 {
                     Menu {
-                        NavigationLink { PolicyBlendView(library: model.library,
-                                                         benches: benches) } label: {
+                        NavigationLink { AnyView(PolicyBlendView(library: model.library,
+                                                         benches: benches)) } label: {
                             Label("Blend two policies", systemImage: "arrow.triangle.merge")
                         }
                     } label: {
@@ -192,7 +195,7 @@ struct PolicyListView: View {
             // here: it is Settings → Benches now, and still two taps from the
             // screens that actually run things.
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink { SettingsView(detail: detail, models: models, benches: benches) } label: {
+                NavigationLink { AnyView(SettingsView(detail: detail, models: models, benches: benches)) } label: {
                     Image(systemName: "gear").accessibilityLabel(Text("Settings"))
                 }
             }
