@@ -370,8 +370,9 @@ final class DuckGatewayTests: XCTestCase {
     }
 
     func testTheSecureCameraSentenceSaysWhatIsMissing() {
-        XCTAssertTrue(DuckGateway.Words.cameraNeedsWebRTC.contains("WebRTC"))
-        for sentence in [DuckGateway.Words.cameraNeedsWebRTC, DuckGateway.Words.notAccepted,
+        XCTAssertTrue(DuckLiveVideo.Words.connectForVideo.contains("Connect to it"))
+        XCTAssertTrue(DuckGateway.Words.laneDoesNotSteer.contains("only while that is open"))
+        for sentence in [DuckLiveVideo.Words.connectForVideo, DuckGateway.Words.notAccepted,
                          DuckGateway.Words.noGateway, DuckSetupCode.Words.footer] {
             XCTAssertFalse(sentence.unicodeScalars.contains("\u{2014}"))
         }

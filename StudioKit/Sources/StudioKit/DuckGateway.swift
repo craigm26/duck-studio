@@ -160,15 +160,9 @@ public enum DuckGateway {
         public static let laneDoesNotSteer =
             "The Wi-Fi lane carries the duck's switches, skills, sounds and status, by the same rules "
           + "as Bluetooth. Steering is not on it: Pollen keeps robot.move on the live video "
-          + "connection, so the sticks on the Control tab are refused here."
+          + "connection, so the sticks on the Control tab work only while that is open."
         public static let needsCode =
             "This duck has a secure gateway. Add its setup code to connect."
-        /// Why a secure duck's camera shows no picture in this build.
-        public static let cameraNeedsWebRTC =
-            "On this duck the camera is only reachable as live video (WebRTC) through its secure gateway, "
-          + "and the still pictures this card shows are not served there. Studio reached the gateway and "
-          + "the duck's video service answered; showing the video needs a WebRTC player, which this "
-          + "build does not have yet."
         /// What the video service said about itself through the gateway.
         public static func cameraAnswered(name: String?, release: String?) -> String {
             let who = name.map { "as \($0)" } ?? "without a name"

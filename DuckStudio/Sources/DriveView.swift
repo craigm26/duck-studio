@@ -1415,10 +1415,10 @@ struct DriveView: View {
         }
         // THE REAL DUCK'S PICTURE, from the address the connection gives. Started only on that
         // venue, so the camera is not polled for a screen nobody is looking at.
-        .task(id: "\(venue.rawValue)|\(robot.isConnected)|\(robot.host)|\(cameraAddress)") {
+        .task(id: "\(venue.rawValue)|\(robot.isConnected)|\(robot.live != nil)|\(robot.host)|\(cameraAddress)") {
             let typed = cameraAddress.isEmpty ? robot.host : cameraAddress
             if venue == .real, robot.isConnected, let address = DuckCamera.Address(typed) {
-                realFeed.start(address)
+                realFeed.start(address, robot: robot)
             } else {
                 realFeed.stop()
             }
@@ -3942,7 +3942,7 @@ struct DriveView: View {
     /// connecting to a DIFFERENT robot re-asks rather than showing the previous
     /// one's networks under the new one's name.
     private var robotLinkKey: String {
-        "\(venue.rawValue)·\(robot.isConnected)·\(robot.host)"
+        "\(venue.rawValue)·\(robot.isConnected)·\(robot.live != nil)·\(robot.host)"
     }
 
     /// What the peer is pointed at, as one value `onChange` can compare.

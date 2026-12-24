@@ -9,11 +9,9 @@ import Crypto
 /// speaks the JSON messages `DuckSignalling` transcribes: `welcome`, `list`, `startSession`,
 /// `sessionStarted`, `peer` with an SDP or an ICE candidate, `endSession`.
 ///
-/// WHAT IS NOT HERE: THE PEER CONNECTION. The producer offers video and opens the `control`
-/// datachannel; answering that offer, gathering candidates and drawing frames need a WebRTC stack,
-/// which belongs to the app and which this build of the app does not have. This file gets the app
-/// as far as the offer. `/frame` stills are not reachable through the gateway at all (only
-/// signalling is), so a secure duck's camera is video or nothing.
+/// WHAT IS NOT HERE: THE PEER CONNECTION. `DuckLiveVideo` runs the session over this signalling, and
+/// the app's WebKit page holds the connection. `/frame` stills are not reachable through the
+/// gateway at all (only signalling is), so a secure duck's camera is video or nothing.
 public enum DuckGatewayMedia {
 
     /// The host `mediad`'s signaller sees in the upgrade. It is the gateway's `--mediad` default.
