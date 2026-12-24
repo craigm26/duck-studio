@@ -74,6 +74,12 @@ public struct RobotPlan: Equatable, Sendable {
         "kick_left": 0.5, "kick_right": 0.5, "roulade": 1.0, "ground_pick": 2.8, "sit_toggle": 2.0,
     ]
 
+    /// What a duck is assumed to have when nobody has read its `robot.skills`: Pollen's official
+    /// set. The roulade left it in set v12 (daemon 0.25.1, 2026-12-21), so it is not assumed. It
+    /// keeps its name and its seconds above, because a duck on an older set, or one whose owner
+    /// loaded it with `robotctl policy load roulade`, still lists it and still runs it.
+    public static let stockSkills: [String] = skillSeconds.keys.filter { $0 != "roulade" }.sorted()
+
     /// Time after a skill for the gait to take the duck back before the next beat.
     public static let settleSeconds = 1.0
 
@@ -208,13 +214,20 @@ public struct RobotSkills: Equatable, Sendable {
         self.names = names; self.seconds = seconds
     }
 
+    /// Whether a `robot.skills` row is running. Since API v79 (daemon 0.25.0) a configured skill
+    /// whose file is gone or is not a policy stays in the list with an `error` saying why, and
+    /// `robot.do` refuses it. It is not something this duck can do.
+    static func loaded(_ row: [String: Any]) -> Bool {
+        (row["error"] as? String) == nil
+    }
+
     public static func read(_ reply: DuckReply) -> RobotSkills? {
         guard let data = reply.result,
               let top = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return nil }
         var names: [String] = [], seconds: [String: Double] = [:]
         for row in top["skills"] as? [[String: Any]] ?? [] {
-            guard let n = row["name"] as? String else { continue }
+            guard let n = row["name"] as? String, RobotSkills.loaded(row) else { continue }
             names.append(n)
             if let d = row["duration"] as? Double { seconds[n] = d }
             else if let d = row["duration"] as? Int { seconds[n] = Double(d) }

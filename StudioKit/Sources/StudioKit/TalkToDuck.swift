@@ -69,7 +69,8 @@ public enum TalkToDuck {
     /// `built_in`), narrowed the way every planner narrows them.
     public static func skillNames(fromSkillsAnswer data: Data) -> [String] {
         guard let top = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [] }
-        var names = (top["skills"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
+        var names = (top["skills"] as? [[String: Any]] ?? []).filter(RobotSkills.loaded)
+            .compactMap { $0["name"] as? String }
         names += top["built_in"] as? [String] ?? []
         return Array(Set(DuckDecider.skillNames(on: .real, skills: names))).sorted()
     }

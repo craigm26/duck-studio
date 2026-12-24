@@ -115,20 +115,45 @@ extension IntentExportTests {
 
     /// The thing format 1 promised in its own documentation and did not do.
     func testAStairClimbTakesItsStaircaseAndItsPathWithIt() throws {
-        let clips = try DuckIntentClip.bundled()
-        let source = try XCTUnwrap(clips.values.first { $0.environment.hasProps })
-        let export = IntentExport(clip: source, policyFingerprint: nil)
-        let back = try IntentExport.decode(try export.encoded())
+        // Every clip with props, in a fixed order: a dictionary's `first` is a
+        // different clip each run. Compared with a tolerance because JSON text
+        // may move a coordinate by its last binary digit.
+        let sources = try DuckIntentClip.bundled().values
+            .filter { $0.environment.hasProps }.sorted { $0.name < $1.name }
+        XCTAssertFalse(sources.isEmpty)
+        for source in sources {
+            let export = IntentExport(clip: source, policyFingerprint: nil)
+            let back = try IntentExport.decode(try export.encoded())
 
-        XCTAssertTrue(back.hasRecordedPath)
-        XCTAssertEqual(back.roots.count, source.frames.count)
-        XCTAssertEqual(back.environment?.steps.count, source.environment.steps.count)
-        XCTAssertEqual(back.environment?.walls.count, source.environment.walls.count)
+            XCTAssertTrue(back.hasRecordedPath, source.name)
+            XCTAssertEqual(back.roots.count, source.frames.count, source.name)
 
-        let rebuilt = back.clip
-        XCTAssertEqual(rebuilt.roots.last?.x ?? 0, source.roots.last?.x ?? -1, accuracy: 1e-9)
-        XCTAssertEqual(rebuilt.roots.last?.z ?? 0, source.roots.last?.z ?? -1, accuracy: 1e-9)
-        XCTAssertEqual(rebuilt.environment, source.environment)
+            let rebuilt = back.clip
+            XCTAssertEqual(rebuilt.roots.last?.x ?? 0, source.roots.last?.x ?? -1, accuracy: 1e-9)
+            XCTAssertEqual(rebuilt.roots.last?.z ?? 0, source.roots.last?.z ?? -1, accuracy: 1e-9)
+
+            let world = try XCTUnwrap(back.environment, source.name)
+            XCTAssertEqual(rebuilt.environment, world, source.name)
+            XCTAssertEqual(world.ground, source.environment.ground, source.name)
+            XCTAssertEqual(world.yaw, source.environment.yaw, accuracy: 1e-9, source.name)
+            XCTAssertEqual(world.steps.count, source.environment.steps.count, source.name)
+            for (got, sent) in zip(world.steps, source.environment.steps) {
+                XCTAssertEqual(got.x, sent.x, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.y, sent.y, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.top, sent.top, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.halfDepth, sent.halfDepth, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.halfWidth, sent.halfWidth, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.halfHeight, sent.halfHeight, accuracy: 1e-9, source.name)
+            }
+            XCTAssertEqual(world.walls.count, source.environment.walls.count, source.name)
+            for (got, sent) in zip(world.walls, source.environment.walls) {
+                XCTAssertEqual(got.x, sent.x, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.y, sent.y, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.halfThickness, sent.halfThickness, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.height, sent.height, accuracy: 1e-9, source.name)
+                XCTAssertEqual(got.halfLength, sent.halfLength, accuracy: 1e-9, source.name)
+            }
+        }
     }
 
     /// The reward panel has to work on the receiving phone too.

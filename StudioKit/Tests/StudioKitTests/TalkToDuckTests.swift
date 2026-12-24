@@ -12,6 +12,29 @@ final class TalkToDuckTests: XCTestCase {
 
     // MARK: - what this duck has
 
+    /// API v79: a configured skill that would not load is still listed, with why. Every reader of
+    /// `robot.skills` leaves it out.
+    func testASkillThatWouldNotLoadIsNotOneTheDuckHas() throws {
+        let json = #"{"skills":[{"name":"kick_left","duration":0.5},{"name":"roulade","error":"no such file"}],"built_in":["ground_pick"]}"#
+        let answer = Data(json.utf8)
+        XCTAssertEqual(TalkToDuck.skillNames(fromSkillsAnswer: answer), ["ground_pick", "kick_left"])
+        XCTAssertEqual(DuckReacts.skills(fromSkillsAnswer: answer).map(\.name), ["ground_pick", "kick_left"])
+        let read = try XCTUnwrap(RobotSkills.read(DuckReply(id: 1, result: answer, failure: nil)))
+        XCTAssertEqual(read.names, ["kick_left", "ground_pick"])
+    }
+
+    /// Set v12 dropped the roulade: not assumed of a duck nobody has asked, kept for one that has it.
+    func testTheRouladeIsNotAssumedButIsStillKnown() {
+        XCTAssertEqual(DuckDecider.skillNames(on: .real, skills: nil), ["ground_pick", "kick_left", "kick_right"])
+        XCTAssertEqual(DuckDecider.skillNames(on: .real, skills: ["roulade"]), ["roulade"])
+        let roll = [DuckDecider.Step(action: "skill", name: "roulade")]
+        XCTAssertEqual(try DuckDecider.validate(roll, on: .real).get(), [.skill("roulade")], "asked for, it is sent")
+        XCTAssertEqual(DuckDecider.validate(roll, on: .real, skills: ["kick_left"]),
+                       .failure(.unknownName("roulade")), "a duck that listed its skills has the last word")
+        XCTAssertEqual(RobotPlan.skillSeconds["roulade"], 1.0)
+        XCTAssertTrue(DuckDecider.nameWords.contains("roulade"))
+    }
+
     func testMovesComeFromTheDucksOwnAnswerAndSitToggleIsNotOne() {
         let answer = Data(#"{"skills":[{"name":"kick_left","duration":1.2},{"name":"Bad Name!"}],"built_in":["sit_toggle","dance"]}"#.utf8)
         XCTAssertEqual(TalkToDuck.skillNames(fromSkillsAnswer: answer), ["dance", "kick_left"])

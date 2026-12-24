@@ -72,7 +72,7 @@ final class DuckLinkTests: XCTestCase {
         XCTAssertEqual(body["method"] as? String, "hello")
         XCTAssertNotNil(body["id"], "hello is a REQUEST — a notification would never be answered")
         let params = try XCTUnwrap(body["params"] as? [String: Any])
-        XCTAssertEqual(params["api_version"] as? Int, 16)
+        XCTAssertEqual(params["api_version"] as? Int, 79)
     }
 
     /// The whole line must survive being cut at the worst MTU a phone offers.
@@ -164,8 +164,8 @@ final class DuckLinkTests: XCTestCase {
     /// A newer duck is news, not a failure — this app makes one call and it has
     /// existed since v1.
     func testAVersionDifferenceSaysWhichWayRound() {
-        XCTAssertTrue(DuckLink.verdict(for: 16).contains("the same one"))
-        XCTAssertTrue(DuckLink.verdict(for: 20).contains("newer"))
+        XCTAssertTrue(DuckLink.verdict(for: 79).contains("the same one"))
+        XCTAssertTrue(DuckLink.verdict(for: 80).contains("newer"))
         XCTAssertTrue(DuckLink.verdict(for: 9).contains("older"))
     }
 

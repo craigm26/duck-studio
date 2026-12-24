@@ -80,13 +80,15 @@ public struct PolicyReport: Equatable, Sendable {
     public static let refusalIsAboutThisApp =
         "This is Microduck Studio's answer, not the robot's. This app reads one exact architecture "
       + "— 61 to 512 to 256 to 128 to 14, ELU throughout — so it refuses networks the robot's "
-      + "runtime would load: robotd checks the observation is 61 wide, the actions are 14 wide, "
-      + "and that one zeroed step runs. It does not look at layers or activations."
+      + "runtime would load: robotd checks the widths, 61 in and 14 out, or 65 in and 15 out for a "
+      + "network that drives the mouth, and that one zeroed step runs. It does not look at layers "
+      + "or activations."
 
     /// The two widths a robot's runtime does check, which this app can check
     /// too — so a file that fails THESE is one both would turn away.
     public static let widthsTheRobotChecks =
-        "61 floats in, 14 out. A file that gets those wrong is refused everywhere."
+        "61 floats in and 14 out, or 65 in and 15 out for a network that drives the mouth, which "
+      + "a duck runs and this app does not yet. Any other pair is refused everywhere."
 
     // MARK: - building one
 
@@ -185,6 +187,12 @@ public struct PolicyReport: Equatable, Sendable {
             return ("This is not the alpha policy architecture: \(detail).", nil)
 
         case .shape(let detail):
+            if drivesTheMouth(structure) {
+                return ("This network drives the mouth: 65 inputs and 15 actions. This app runs the "
+                      + "61 and 14 kind.",
+                        "Nothing is wrong with the file. Microducks on daemon 0.23.2 or newer accept "
+                      + "this shape, so it can still go on a duck with Pollen's own tools.")
+            }
             if let (observed, expected) = firstLayerWidth(structure), observed != expected {
                 return ("The first layer takes \(observed) inputs. The robot's observation is \(expected).",
                         observed == 48
@@ -252,6 +260,13 @@ public struct PolicyReport: Equatable, Sendable {
     static func firstLayerWidth(_ s: DuckPolicy.Description) -> (observed: Int, expected: Int)? {
         guard let first = s.initializers.first(where: { $0.dims.count == 2 }) else { return nil }
         return (first.dims[1], 61)
+    }
+
+    /// Pollen's second policy family (`duck_ipc_proto::POLICY_SHAPES`, 2026-12): every joint block
+    /// is 15 wide and a mouth command follows the 13-wide one. The two widths go together; 65 in
+    /// with 14 out is no family, and a robot refuses it like any other wrong shape.
+    static func drivesTheMouth(_ s: DuckPolicy.Description) -> Bool {
+        firstLayerWidth(s)?.observed == 65 && lastLayerWidth(s) == 15
     }
 
     static func lastLayerWidth(_ s: DuckPolicy.Description) -> Int? {
