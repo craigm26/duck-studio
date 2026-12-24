@@ -160,6 +160,12 @@ def main() -> int:
         "observation_62_wide.onnx": build(obs=62),
         "output_13_actions.onnx": build(
             widths=[(61, 512), (512, 256), (256, 128), (128, 13)]),
+        # Pollen's second family (2026-12): 65 in, 15 out, the mouth included. A
+        # good file a robot runs and this app does not. And its near miss: the
+        # two widths go together, so 65 with 14 is no family anywhere.
+        "mouth_family_65_15.onnx": build(
+            obs=65, widths=[(65, 512), (512, 256), (256, 128), (128, 15)]),
+        "mouth_observation_14_actions.onnx": build(obs=65),
         # Hidden widths that do not chain: layer 1 takes 128 where layer 0
         # gives 256. The refusal that replaced "any width but 512-256-128".
         "hidden_chain_broken.onnx": build(
@@ -189,6 +195,8 @@ def main() -> int:
         "gemm_without_transb.onnx": "unsupportedArchitecture (Gemm without transB=1)",
         "observation_62_wide.onnx": "shape",
         "output_13_actions.onnx": "shape",
+        "mouth_family_65_15.onnx": "shape (Pollen's mouth family: a robot runs it, this app does not)",
+        "mouth_observation_14_actions.onnx": "shape (65 in with 14 out is no family)",
         "hidden_chain_broken.onnx": "shape (layer 0 gives 256, layer 1 takes 128)",
         "hidden_narrowed.onnx": "LOADS — a narrower student of the same graph (duckkit ≥ 1.36)",
         "synthetic_valid.onnx": "LOADS — the control",

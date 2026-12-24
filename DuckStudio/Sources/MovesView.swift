@@ -179,7 +179,7 @@ struct MoveTileSections: View {
     /// The robot's one-shot skills, by the names robotd uses. Sit and stand are one skill on the
     /// robot and live on Play's buttons, so the toggle is not offered here.
     private var skills: [String] {
-        RobotPlan.skillSeconds.keys.filter { $0 != DuckOrder.sitToggle }.sorted()
+        RobotPlan.stockSkills.filter { $0 != DuckOrder.sitToggle }
     }
 
     var body: some View {

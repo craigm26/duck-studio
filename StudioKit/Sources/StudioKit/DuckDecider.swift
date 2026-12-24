@@ -202,11 +202,11 @@ public enum DuckDecider {
         duck == .sim ? [.walk, .turn] : Action.allCases
     }
 
-    /// The skill names a plan may use on this duck: the robot's list when it gave one, Pollen's
+    /// The skill names a plan is offered on this duck: the robot's list when it gave one, Pollen's
     /// stock set otherwise, never the sit toggle (sit and stand are their own actions).
     public static func skillNames(on duck: DuckIdentity.Kind, skills: [String]?) -> [String] {
         guard duck == .real else { return [] }
-        let names = skills ?? Array(RobotPlan.skillSeconds.keys)
+        let names = skills ?? RobotPlan.stockSkills
         return names.filter { $0 != DuckOrder.sitToggle && DuckCall.isSkillName($0) }.sorted()
     }
 
@@ -254,7 +254,11 @@ public enum DuckDecider {
         case .skill:
             guard let name, !name.isEmpty else { throw Refusal.unknownName(step.name ?? "") }
             if duck == .sim { throw Refusal.notOnThisDuck(DuckOrder.PracticeWords.noSkills) }
-            guard skillNames(on: duck, skills: skills).contains(name) else { throw Refusal.unknownName(name) }
+            // OFFERED IS NARROWER THAN ACCEPTED while nobody has read this duck's list. The
+            // roulade is not suggested, and a person who asks for one still gets it sent: the
+            // duck knows whether it has it, and says so.
+            let known = skills ?? Array(RobotPlan.skillSeconds.keys)
+            guard skillNames(on: duck, skills: known).contains(name) else { throw Refusal.unknownName(name) }
             order = .skill(name)
         case .sound:
             guard let name, !name.isEmpty else { throw Refusal.unknownName(step.name ?? "") }

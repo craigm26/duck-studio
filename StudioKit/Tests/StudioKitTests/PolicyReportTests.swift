@@ -99,6 +99,18 @@ final class PolicyReportTests: XCTestCase {
                       "spell out the layout so the reader can find their own mistake")
     }
 
+    /// Pollen's mouth family is a good file this app cannot run, not a mistake in the export.
+    func testAMouthPolicyIsNamedAsOneAndNotCalledBroken() throws {
+        let r = try report("mouth_family_65_15.onnx")
+        XCTAssertEqual(r.outcome, .refused)
+        XCTAssertTrue(r.reason.contains("drives the mouth"), r.reason)
+        XCTAssertTrue(try XCTUnwrap(r.remedy).contains("Nothing is wrong with the file"))
+        // The widths go together: 65 in with 14 out is no family.
+        let half = try report("mouth_observation_14_actions.onnx")
+        XCTAssertEqual(half.outcome, .refused)
+        XCTAssertFalse(half.reason.contains("mouth"), half.reason)
+    }
+
     func testAShorterOutputNamesTheJointCount() throws {
         let r = try report("output_13_actions.onnx")
         XCTAssertEqual(r.outcome, .refused)

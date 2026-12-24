@@ -36,10 +36,11 @@ public enum DuckLink {
 
     /// The API version this app was written against.
     ///
-    /// `duck_ipc_proto::API_VERSION` was 16 when this was transcribed. A robot
+    /// `duck_ipc_proto::API_VERSION` at daemon-v0.25.1 (2026-12-21), where every `robot.*`,
+    /// `system.*` and `net.*` name this app sends was checked to still exist. A robot
     /// reports its own, and the two are allowed to differ — see `verdict(for:)`,
     /// which says so rather than refusing.
-    public static let apiVersion: UInt32 = 16
+    public static let apiVersion: UInt32 = 79
 
     /// The manufacturer-data company id the address is filed under.
     ///

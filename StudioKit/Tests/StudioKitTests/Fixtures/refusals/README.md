@@ -11,6 +11,8 @@ synthesized, so each one carries exactly one defect.
 | `gemm_without_transb.onnx` | 791922 | unsupportedArchitecture (Gemm without transB=1) |
 | `hidden_chain_broken.onnx` | 335266 | shape (layer 0 gives 256, layer 1 takes 128) |
 | `hidden_narrowed.onnx` | 466338 | LOADS — a narrower student of the same graph (duckkit ≥ 1.36) |
+| `mouth_family_65_15.onnx` | 800710 | shape (Pollen's mouth family: a robot runs it, this app does not) |
+| `mouth_observation_14_actions.onnx` | 800194 | shape (65 in with 14 out is no family) |
 | `no_graph.onnx` | 18 | malformed (no graph in ModelProto) |
 | `observation_62_wide.onnx` | 794026 | shape |
 | `output_13_actions.onnx` | 791454 | shape |

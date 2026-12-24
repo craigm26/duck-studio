@@ -197,7 +197,7 @@ final class DuckPeerTests: XCTestCase {
     func testHelloIsTheSameLineDuckLinkAlreadySends() throws {
         XCTAssertEqual(try DuckCall.hello.line(id: 1), try DuckLink.helloRequest(id: 1))
         let params = try XCTUnwrap(object(DuckCall.hello.line(id: 1))["params"] as? [String: Any])
-        XCTAssertEqual(params["api_version"] as? Int, 16)
+        XCTAssertEqual(params["api_version"] as? Int, Int(DuckLink.apiVersion))
     }
 
     // MARK: - reach, which is the whole point
