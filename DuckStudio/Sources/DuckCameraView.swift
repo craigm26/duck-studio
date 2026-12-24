@@ -6,11 +6,12 @@ import StudioKit
 ///
 /// THE SECURE GATEWAY FIRST (2026-12). Since daemon 0.19 `/frame` is on the duck's loopback and
 /// only `duck-gateway` is on the network. So `start` tries the gateway's media door (9443) first
-/// with the saved setup code: if the duck answers there, its camera is WebRTC-only and this card
-/// says so, naming the video service that answered. Only a duck that refuses 9443 (an older daemon,
+/// with the saved setup code: if the duck answers there, its camera is live video only, and the
+/// pictures come from the session `BridgeLink` holds once the duck is connected (`LiveVideoHost`).
+/// Only a duck that refuses 9443 (an older daemon,
 /// or Pollen's simulator) gets the old `/frame` stills, and the card says which path it used.
 ///
-/// See `DuckCamera` for why stills and not WebRTC. Works the same against a robot on the floor
+/// See `DuckCamera` for the stills. Works the same against a robot on the floor
 /// and a duck in Pollen's simulator: only the address differs. Decoded with ImageIO so the same
 /// file draws on iOS and macOS.
 @MainActor
@@ -77,8 +78,16 @@ final class DuckCameraFeed: ObservableObject {
         return URLSession(configuration: c)
     }()
 
-    func start(_ address: DuckCamera.Address) {
+    /// `robot` is the app's link: when it has a live session with this duck, its video is the picture.
+    func start(_ address: DuckCamera.Address, robot: BridgeLink? = nil) {
         stop()
+        if let robot, robot.live != nil, robot.host == address.host {
+            running = true
+            problem = nil
+            path = .gateway(.media)
+            watch(robot.liveHost)
+            return
+        }
         guard let url = address.frameURL else { problem = DuckCamera.Words.notAnAddress; return }
         running = true
         problem = nil
@@ -114,13 +123,7 @@ final class DuckCameraFeed: ObservableObject {
                 }
                 guard let self else { return }
                 if let image = next.0 {
-                    self.picture = image
-                    self.problem = nil
-                    if self.readCards { self.read(image) }
-                    if self.keepsDreamFrames,
-                       let jpeg = self.driverFill.map({ Self.driverJPEG(image, fill: $0) }) ?? Self.dreamJPEG(image) {
-                        self.dreamFrames.add(jpeg, at: ProcessInfo.processInfo.systemUptime)
-                    }
+                    self.take(image)
                     stamps.append(Date())
                     stamps = stamps.filter { Date().timeIntervalSince($0) < 3 }
                     self.fps = Double(stamps.count) / 3
@@ -133,6 +136,58 @@ final class DuckCameraFeed: ObservableObject {
                 let wait = next.0 == nil ? 2.0 : max(self.askEvery - spent, 0.02)
                 try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             }
+        }
+    }
+
+    /// One new picture, from either path.
+    private func take(_ image: CGImage) {
+        picture = image
+        problem = nil
+        if readCards { read(image) }
+        if keepsDreamFrames,
+           let jpeg = driverFill.map({ Self.driverJPEG(image, fill: $0) }) ?? Self.dreamJPEG(image) {
+            dreamFrames.add(jpeg, at: ProcessInfo.processInfo.systemUptime)
+        }
+    }
+
+    /// How long without a new picture before the last one is taken down. Somebody steering by a
+    /// frozen picture is steering blind.
+    private static let stall: TimeInterval = 3
+
+    /// The live session's pictures, taken no faster than the stills are asked for.
+    private func watch(_ host: LiveVideoHost) {
+        var stamps: [Date] = []
+        var last = Date()
+        let pictures = host.pictures()
+        let clock = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard let self, !Task.isCancelled else { return }
+                if Date().timeIntervalSince(last) > Self.stall {
+                    self.picture = nil
+                    self.fps = 0
+                    self.problem = DuckLiveVideo.Words.stalled
+                }
+            }
+        }
+        task = Task { [weak self] in
+            await withTaskCancellationHandler {
+                for await image in pictures {
+                    guard let self, !Task.isCancelled else { break }
+                    let now = Date()
+                    let period = self.driverFill == nil ? 0 : self.askEvery
+                    if now.timeIntervalSince(last) < period - 0.02, !stamps.isEmpty { continue }
+                    last = now
+                    self.take(image)
+                    stamps = (stamps + [now]).filter { now.timeIntervalSince($0) < 3 }
+                    self.fps = Double(stamps.count) / 3
+                }
+            } onCancel: { clock.cancel() }
+            clock.cancel()
+            guard let self, !Task.isCancelled else { return }
+            self.picture = nil
+            self.fps = 0
+            self.problem = DuckLiveVideo.Words.connectionFailed
         }
     }
 
@@ -165,7 +220,7 @@ final class DuckCameraFeed: ObservableObject {
             }
             await signaller.close()
             let answered = DuckGateway.Words.cameraAnswered(name: producer?.name, release: producer?.release)
-            return answered + " " + DuckGateway.Words.cameraNeedsWebRTC
+            return answered + " " + DuckLiveVideo.Words.connectForVideo
         } catch let failure as DuckGateway.Failure {
             return failure.said
         } catch {
@@ -305,10 +360,10 @@ struct DuckCameraCard: View {
 #endif
                 .autocorrectionDisabled()
                 .frame(minHeight: DesignMetric.minimumTarget)
-                .onSubmit { if feed.running, let parsed { feed.start(parsed) } }
+                .onSubmit { if feed.running, let parsed { feed.start(parsed, robot: robot) } }
             HStack {
                 Button(feed.running ? DuckCamera.Words.stop : DuckCamera.Words.start) {
-                    if feed.running { feed.stop() } else if let parsed { feed.start(parsed) }
+                    if feed.running { feed.stop() } else if let parsed { feed.start(parsed, robot: robot) }
                 }
                 .buttonStyle(.primaryAction)
                 .disabled(!feed.running && parsed == nil)

@@ -40,9 +40,8 @@ public enum DuckLineTransport: String, CaseIterable, Sendable {
     /// to say and not this enum's.
     case ble
 
-    /// Where `duck-ipc-proto` says the continuous intents will travel. No
-    /// app-side implementation exists — see `DuckWebRTC`, which is a list of
-    /// what nobody here knows rather than a client.
+    /// The `control` datachannel of a live session: `DuckLiveVideo`. Where the continuous
+    /// intents travel on a secure duck.
     case webRTC
 
     /// Another copy of this app, relaying to a duck it can reach and this one

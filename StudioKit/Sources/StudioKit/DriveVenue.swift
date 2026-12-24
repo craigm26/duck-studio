@@ -46,7 +46,7 @@ public enum DriveVenue: String, CaseIterable, Identifiable, Sendable {
                  + "not move house: the duck is still walking in the bench's world, not in your "
                  + "room."
         case .real:
-            return "A Microduck, driven over the bridge on its own computer. Nothing here is "
+            return "A Microduck, driven over its live connection or a bridge. Nothing here is "
                  + "physics: what leaves this screen is robot.move, and the duck is in a room."
         }
     }
@@ -184,8 +184,9 @@ public enum DriveVenue: String, CaseIterable, Identifiable, Sendable {
         "There is no stick here until a link is open, and Bluetooth is not it: Pollen's own split "
       + "puts provisioning, status and firmware updates on BLE and says payloads never traverse "
       + "it, so move, stop and a state read are all denied there. What carries driving is the "
-      + "bridge — a small program on the robot's own computer, in this app's repo. Connect to it "
-      + "under Robot, Bridge, and the sticks appear here."
+      + "bridge — a small program on the robot's own computer, in this app's repo — or, on a duck "
+      + "with a setup code, its live video connection. Connect under Robot, Bridge, and the "
+      + "sticks appear here."
 
     /// The old name, kept pointing at the new sentence for one release.
     ///
@@ -210,9 +211,8 @@ public enum DriveVenue: String, CaseIterable, Identifiable, Sendable {
       + "things a link has to say about itself and the table of which methods each transport "
       + "carries — Bluetooth, WebRTC, the bench, and a bridge — with no wildcard in it, so a new "
       + "method has to be routed rather than silently denied. DuckLineTransport, LinePeer and "
-      + "DuckLineSequence are the JSON-RPC line framing and the loss counting. DuckWebRTC holds "
-      + "the shape of a signalling client, and nothing conforms to it — a test fails if anything "
-      + "does — because a client written against a guessed contract is worse than none."
+      + "DuckLineSequence are the JSON-RPC line framing and the loss counting. DuckLiveVideo is "
+      + "the WebRTC session: the duck's video and the channel that steers it."
 
     /// The other route to a robot, and the four things it would need.
     ///
@@ -232,19 +232,14 @@ public enum DriveVenue: String, CaseIterable, Identifiable, Sendable {
     /// reliable `control` channel and an unreliable `teleop` one, and `control`
     /// carries THE SAME JSON-RPC the Unix socket carries, one object per line.
     ///
-    /// SO WEBRTC BUYS VIDEO, NOT CONTROL. Every driving call on that channel is
-    /// a call the bridge in this repo already relays over TCP, which means a
-    /// WebRTC client written here would ship a hundred megabytes of libwebrtc
-    /// to reach a surface this app can already reach. What it would add is the
-    /// camera, and reaching a robot that is not on this network.
+    /// ON A SECURE DUCK THAT CHANNEL IS THE ONLY ONE THAT STEERS, so this app has a client for it
+    /// (`DuckLiveVideo`), over WebKit's own WebRTC stack rather than a linked one.
     ///
     /// AND THE ROBOT ALREADY SHIPS A CLIENT FOR THAT. `mediad` serves its own
     /// console over HTTP on port 8080 — `mediad/src/web.rs`, the page embedded
     /// in the binary so the page and the daemon cannot disagree about their
     /// versions. It negotiates the session, shows the video and opens the
-    /// control channel. Sending somebody to it is a door; writing a second
-    /// client would be a second implementation of a protocol whose own
-    /// documentation says the pipe should stay dumb.
+    /// control channel. On an older duck or in the simulator it is a door to the video.
     /// The heading over the door.
     public static let consoleHeading = "The robot's own console"
 

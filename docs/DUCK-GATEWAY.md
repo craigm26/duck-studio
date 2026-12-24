@@ -91,7 +91,8 @@ intents stop arriving (Pollen measured about 0.6 s to `deadman` on a bench robot
 - Whether the gateway applies any rate limit to failed handshakes. Nothing in `duck-gateway` does
   beyond the 8-session semaphore and the 10-second deadline.
 - The exact WebRTC media behaviour through the gateway on a real duck: ICE candidates are
-  exchanged over the tunnel, but media flows directly between phone and duck. Not tested here.
+  exchanged over the tunnel, but media flows directly between phone and duck. Studio's live session
+  has run in WebKit on a Mac against a stand-in duck, never against Pollen's `mediad`.
 - Factory provisioning (setup code in EEPROM, QR label) is still a proposal in
   `factory-provisioning.md`; the beta board needs `robotctl system setup-code install`.
 
@@ -101,9 +102,15 @@ intents stop arriving (Pollen measured about 0.6 s to `deadman` on a bench robot
 - `DuckGateway.swift`: records, the tunnel, failure words, which path is in use.
 - `DuckGatewayLane.swift`: the lane as a `LinePeer` over `.lane`, the keepalive, and the rule
   that only a refused port falls back to the old direct path.
-- `DuckGatewayMedia.swift`: the WebSocket upgrade and frames, and `DuckGatewaySignaller`. There is
-  no WebRTC peer in Studio yet, so a secure duck's camera card says what answered and that live
-  video needs a WebRTC player.
+- `DuckGatewayMedia.swift`: the WebSocket upgrade and frames, and `DuckGatewaySignaller`.
+- `DuckLiveVideo.swift`: the session over that signalling, in the order Pollen's own page uses, and
+  the `control` channel as a `LinePeer` over `.webRTC`. When the session ends, so does the peer.
+- `DuckStudio/Sources/LiveVideoHost.swift` and `Resources/duck-live.html`: the WebRTC connection
+  itself, in a local page, on WebKit's own stack. No WebRTC library is linked. The page has no
+  network code of its own; the app signals through the gateway and asks it for each picture.
+- `BridgeLink.swift`: Connect opens the lane, then the live session. If the live session fails or
+  drops, the lane stays, the sticks are refused, and the Robot screen says why with a button to try
+  again. It never retries by itself.
 - `DuckSetupCode.swift`: parsing, and the store protocol (Keychain in the app).
 
 ## How it is checked against Pollen's code
@@ -119,3 +126,7 @@ intents stop arriving (Pollen measured about 0.6 s to `deadman` on a bench robot
   stand-in signalling server, then runs `DuckGatewayInteropTests`: right code, wrong key, wrong
   robot id, a refused port, `robot.move` refused by Pollen's routing table, and the signalling
   WebSocket through the media door.
+
+`scripts/live_video_check.py` is separate: it runs the app's `LiveVideoHost` in WebKit on the build
+Mac against a stand-in duck (`tools/live-video-harness`), and checks H.264, picture rate and
+rotation, `robot.stop`, twists, and the end of a session.

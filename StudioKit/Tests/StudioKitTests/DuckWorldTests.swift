@@ -602,7 +602,7 @@ final class DuckWorldTests: XCTestCase {
 
         XCTAssertTrue(DriveVenue.whatTheKitHasTowardIt.contains("DuckPeer"))
         XCTAssertTrue(DriveVenue.whatTheKitHasTowardIt.contains("DuckLineSequence"))
-        XCTAssertTrue(DriveVenue.whatTheKitHasTowardIt.contains("nothing conforms to it"))
+        XCTAssertTrue(DriveVenue.whatTheKitHasTowardIt.contains("DuckLiveVideo"))
 
         XCTAssertTrue(DriveVenue.whatABridgeWouldTake.contains("/run/robotd.sock"))
         XCTAssertTrue(DriveVenue.whatABridgeWouldTake.contains("deadman"))

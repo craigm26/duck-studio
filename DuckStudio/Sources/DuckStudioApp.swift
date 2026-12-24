@@ -340,6 +340,13 @@ struct DuckStudioApp: App {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
+            // AND THE PAGE THAT HOLDS A LIVE SESSION WITH A DUCK, for the same reason.
+            .overlay(alignment: .topLeading) {
+                LiveVideoHostView(host: robot.liveHost)
+                    .frame(width: 1, height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             // STARTED ONCE, WITH THE STORE IT HAS TO TELL. The listener's port
             // comes from the kernel at bind time, so the first row of the bench
             // list is unreachable until this has run — which is a real state

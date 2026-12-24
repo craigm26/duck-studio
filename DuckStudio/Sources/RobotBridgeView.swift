@@ -107,9 +107,32 @@ struct RobotBridgeView: View {
                     Text(DuckAuthority.provedSetupCode.says)
                         .font(.caption).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(DuckGateway.Words.laneDoesNotSteer)
-                        .font(.caption).foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if robot.live != nil {
+                        Label(DuckLiveVideo.Words.connected, systemImage: "video")
+                            .font(.footnote).foregroundStyle(Theme.success)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(DuckLiveVideo.Words.deadman)
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if robot.openingLive {
+                        HStack(spacing: Theme.spacing(.tight)) {
+                            ProgressView()
+                            Text(DuckLiveVideo.Words.opening)
+                                .font(.footnote).foregroundStyle(Theme.textSecondary)
+                        }
+                    } else {
+                        if let problem = robot.liveProblem {
+                            Label(problem, systemImage: "exclamationmark.triangle")
+                                .font(.footnote).foregroundStyle(Theme.warning)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text(DuckGateway.Words.laneDoesNotSteer)
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(DuckLiveVideo.Words.retry) {
+                            if let code = KeychainDuckSetupCodeStore.current { Task { await robot.openLive(code: code) } }
+                        }
+                    }
                 } header: {
                     SectionHeading(text: "Connected")
                 }

@@ -1,0 +1,120 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Duck live video</title>
+<!-- The WebRTC half of a live session with a duck. No network of its own: the app does the
+     signalling through the duck's secure gateway and calls the functions below. See
+     LiveVideoHost.swift and StudioKit's DuckLiveVideo.swift. -->
+<video id="video" muted autoplay playsinline></video>
+<script>
+"use strict";
+const LONGEST = 960;        // the longer side of a picture handed to the app
+const QUALITY = 0.8;
+const BACKLOG = 1024;       // bytes unsent before a droppable line is dropped
+const VIDEO_ID = "studio-live-video";
+
+const video = document.getElementById("video");
+const canvas = document.createElement("canvas");
+let pc = null, control = null, rotate = 0, lastDecoded = 0;
+
+const tell = (message) => window.webkit.messageHandlers.live.postMessage(message);
+
+function liveStart() {
+  liveClose();
+  // Host candidates only: this is a duck on the same network, so no public STUN server is asked.
+  const made = new RTCPeerConnection();
+  pc = made;
+  made.ontrack = (event) => {
+    if (event.track.kind !== "video") return;
+    video.srcObject = event.streams[0] || new MediaStream([event.track]);
+    video.play().catch(() => {});
+  };
+  made.onicecandidate = (event) => {
+    if (!event.candidate || !event.candidate.candidate) return;
+    tell({ kind: "candidate", candidate: event.candidate.candidate,
+           index: event.candidate.sdpMLineIndex ?? 0 });
+  };
+  made.onconnectionstatechange = () => {
+    if (pc === made && made.connectionState === "failed") tell({ kind: "failed" });
+  };
+  // The robot opens the channel. One opened from here would be a second, unrouted one.
+  made.ondatachannel = (event) => {
+    if (event.channel.label !== "control") return;
+    const channel = event.channel;
+    control = channel;
+    const opened = () => {
+      // Asked, not waited for: the robot's own push can arrive before this end is listening.
+      channel.send(JSON.stringify({ jsonrpc: "2.0", id: VIDEO_ID, method: "media.video", params: {} }));
+      tell({ kind: "open" });
+    };
+    if (channel.readyState === "open") opened(); else channel.onopen = opened;
+    channel.onclose = () => { if (control === channel) tell({ kind: "closed" }); };
+    channel.onmessage = (e) => hear(e.data);
+  };
+}
+
+function hear(data) {
+  let message = null;
+  try { message = JSON.parse(data); } catch { return; }
+  if (message.id === VIDEO_ID) { mounted(message.result); return; }
+  if (message.method === "media.video") { mounted(message.params); return; }
+  // The detectors' streams are about boxes this app does not draw.
+  if (typeof message.method === "string" && message.method.startsWith("media.")) return;
+  tell({ kind: "line", line: data });
+}
+
+function mounted(params) {
+  if (params && Number.isFinite(params.rotate)) rotate = ((params.rotate % 360) + 360) % 360;
+}
+
+async function liveAnswer(sdp) {
+  await pc.setRemoteDescription({ type: "offer", sdp });
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  return pc.localDescription.sdp;
+}
+
+async function liveCandidate(candidate, index) {
+  await pc.addIceCandidate({ candidate, sdpMLineIndex: index });
+  return true;
+}
+
+function liveSend(line, droppable) {
+  if (!control || control.readyState !== "open") throw new Error("no control channel");
+  if (droppable && control.bufferedAmount > BACKLOG) return "dropped";
+  control.send(line);
+  return "sent";
+}
+
+function liveClose() {
+  const old = pc;
+  pc = null; control = null; rotate = 0; lastDecoded = 0;
+  if (old) old.close();
+  video.srcObject = null;
+}
+
+// The app asks for each picture. A timer here would not do: WebKit slows timers in a page it takes
+// for hidden, and this one is a point in the corner. Null when the decoder has made no new frame, so
+// a frozen stream goes quiet instead of repeating its last picture.
+async function livePicture() {
+  const from = pc;
+  if (!from || video.readyState < 2 || !video.videoWidth) return null;
+  let decoded = 0;
+  (await from.getStats()).forEach((s) => {
+    if (s.type === "inbound-rtp" && s.kind === "video") decoded = s.framesDecoded || 0;
+  });
+  if (decoded === lastDecoded || pc !== from) return null;
+  lastDecoded = decoded;
+  const w = video.videoWidth, h = video.videoHeight;
+  const scale = Math.min(1, LONGEST / Math.max(w, h));
+  const dw = Math.round(w * scale), dh = Math.round(h * scale);
+  const quarter = rotate === 90 || rotate === 270;
+  canvas.width = quarter ? dh : dw;
+  canvas.height = quarter ? dw : dh;
+  const g = canvas.getContext("2d");
+  // The stream is the picture as the camera is mounted; the robot says how far that is from up.
+  g.translate(canvas.width / 2, canvas.height / 2);
+  g.rotate(rotate * Math.PI / 180);
+  g.drawImage(video, -dw / 2, -dh / 2, dw, dh);
+  return canvas.toDataURL("image/jpeg", QUALITY).split(",")[1];
+}
+</script>

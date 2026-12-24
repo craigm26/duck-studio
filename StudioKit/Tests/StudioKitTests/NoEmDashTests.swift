@@ -46,7 +46,7 @@ final class NoEmDashTests: XCTestCase {
         "DeviceCard.swift": 12,
         "DraftGate.swift": 1,
         "DraftRouting.swift": 6,
-        "DriveVenue.swift": 13,
+        "DriveVenue.swift": 12,
         "DuckBench.swift": 3,
         "DuckBenchChase.swift": 1,
         "DuckDrive.swift": 7,

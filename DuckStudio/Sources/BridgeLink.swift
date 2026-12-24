@@ -72,13 +72,27 @@ import DuckKit
     private var laneReading: Task<Void, Never>?
     private var laneLease: Task<Void, Never>?
 
+    /// The live session beside the lane: the duck's video, and the only channel a secure duck takes
+    /// a twist on. Nil until it is open. Losing it leaves the lane connected.
+    @Published private(set) var live: DuckLiveVideo?
+    /// Why there is no live session, when one was tried and is not open.
+    @Published private(set) var liveProblem: String?
+    @Published private(set) var openingLive = false
+    /// The page that holds the connection. `DuckStudioApp` puts it in the window.
+    let liveHost = LiveVideoHost()
+    private var livePump: Task<Void, Never>?
+    private var liveReading: Task<Void, Never>?
+    /// Bumped by `disconnect`, so a session still opening for an old connection is dropped.
+    private var liveTurn = 0
+
     var isConnected: Bool { client != nil || lanePeer != nil }
 
     /// The peer, as the vocabulary rather than as a socket. THE TYPE THE DRIVE
     /// LOOP TAKES: `any DuckPeer`, so nothing on the Play tab has to know
-    /// this is a bridge rather than a bench. On the Wi-Fi lane its reach is
-    /// Pollen's Bluetooth table, so a twist is refused here with the reason.
-    var peer: (any DuckPeer)? { lanePeer ?? client?.peer }
+    /// this is a bridge rather than a bench. THE LIVE CHANNEL FIRST, because it
+    /// carries steering and state. On the Wi-Fi lane alone the reach is Pollen's
+    /// Bluetooth table, so a twist is refused here with the reason.
+    var peer: (any DuckPeer)? { live?.peer ?? lanePeer ?? client?.peer }
 
     /// How fast this app must send twists to keep this particular robot's
     /// deadmen fed. Derived from what the bridge reported, never assumed.
@@ -88,7 +102,8 @@ import DuckKit
 
     /// The three-timer sentence, with this bridge's own number in it.
     var deadmanSaid: String {
-        BridgeDrive.deadmanChainSaid(bridgeDeadmanMilliseconds: greeting?.deadmanMilliseconds)
+        if live != nil { return DuckLiveVideo.Words.deadman }
+        return BridgeDrive.deadmanChainSaid(bridgeDeadmanMilliseconds: greeting?.deadmanMilliseconds)
     }
 
     // MARK: - opening and closing
@@ -127,6 +142,64 @@ import DuckKit
         listen(to: peer)
         laneReading = Task { await peer.read() }
         laneLease = Task { await DuckGatewayLane.keepAlive(peer) }
+        await openLive(code: code)
+    }
+
+    /// Open the duck's live video and control channel (port 9443) beside the lane.
+    ///
+    /// IT DOES NOT THROW: the lane is already open and useful without it, so a failure is a
+    /// sentence on the screen and a button to try again. Never retried by itself, like every other
+    /// connection here.
+    func openLive(code: DuckSetupCode) async {
+        guard lanePeer != nil, live == nil, !openingLive else { return }
+        openingLive = true
+        liveProblem = nil
+        let turn = liveTurn
+        let host = self.host
+        defer { if turn == liveTurn { openingLive = false } }
+        do {
+            let stream = try await GatewayStream.connect(host: host, port: DuckGateway.mediaPort)
+            let tunnel = try await DuckGatewayTunnel.open(over: stream, door: .media, code: code)
+            let signaller = try await DuckGatewaySignaller.open(tunnel)
+            guard turn == liveTurn else { await signaller.close(); return }
+            let session = DuckLiveVideo(name: code.robotId, signaller: signaller,
+                                        connection: liveHost.connection())
+            let states = session.peer.states()
+            liveReading = Task { await session.peer.read() }
+            try await session.open()
+            guard turn == liveTurn else { await session.close(); return }
+            live = session
+            livePump = Task { [weak self] in
+                for await state in states {
+                    guard let self else { return }
+                    self.lastState = state
+                    self.statesHeard += 1
+                }
+                // The session ended by itself. The lane may still be fine, so only this goes.
+                let why = await session.ended
+                guard let self, self.live === session else { return }
+                self.dropLive()
+                self.liveProblem = (why ?? .connectionFailed).said
+            }
+        } catch {
+            guard turn == liveTurn else { return }
+            liveReading?.cancel(); liveReading = nil
+            switch error {
+            case let failure as DuckLiveVideo.Failure: liveProblem = failure.said
+            case let failure as DuckGateway.Failure: liveProblem = failure.said
+            default: liveProblem = DuckGateway.Words.closed
+            }
+        }
+    }
+
+    private func dropLive() {
+        livePump?.cancel(); livePump = nil
+        liveReading?.cancel(); liveReading = nil
+        if let live { Task { await live.close() } }
+        live = nil
+        subscription = nil
+        lastState = nil
+        statesHeard = 0
     }
 
     /// Ask the robot to start pushing its state, and record what it is running.
@@ -152,6 +225,10 @@ import DuckKit
     /// Close it, and say so. EVERY PARKED CALLER IS RESUMED by `LinePeer.close`
     /// rather than left waiting on an answer that is not coming.
     func disconnect() {
+        liveTurn += 1
+        openingLive = false
+        dropLive()
+        liveProblem = nil
         pump?.cancel()
         pump = nil
         client?.close()
